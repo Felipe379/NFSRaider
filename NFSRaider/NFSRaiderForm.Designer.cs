@@ -238,7 +238,7 @@
             TxtFileSkipHashes.Size = new System.Drawing.Size(144, 23);
             TxtFileSkipHashes.TabIndex = 8;
             TxtFileSkipHashes.Text = "0";
-            TxtFileSkipHashes.TextChanged += TxtFileSkipHashes_TextChanged;
+            TxtFileSkipHashes.Leave += TxtFileSkipHashes_Leave;
             // 
             // LblEndOffset
             // 

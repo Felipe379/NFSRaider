@@ -1,0 +1,20 @@
+root = true
+
+[*]
+end_of_line = crlf
+
+[*.{cs,csproj,props,sln,resx,json}]
+charset = utf-8-bom
+indent_style = space
+indent_size = 4
+trim_trailing_whitespace = true
+
+[*.{csproj,props,resx,json}]
+indent_size = 2
+
+[*.Designer.cs]
+trim_trailing_whitespace = false
+
+[*.txt]
+trim_trailing_whitespace = false
+insert_final_newline = true

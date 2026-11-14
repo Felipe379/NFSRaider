@@ -14329,6 +14329,7 @@ isPlayerUnderAIControl
 test_numbers
 HandicapHighestPerformanceFactor
 HandicapLowestPerformanceFactor
+350zfp_track
 TANK
 HOVER
 BOAT

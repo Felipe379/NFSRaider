@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net6.0-windows</TargetFramework>
+    <TargetFramework>$(DotNetVersion)-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
   <ItemGroup>
@@ -13,6 +13,6 @@
     </Content>
   </ItemGroup>
   <Target Name="PreBuild" BeforeTargets="PreBuildEvent">
-    <Exec Command="&quot;$(SolutionDir)\PreBuildTask\bin\$(Configuration)\net6.0\PreBuildTask.exe&quot;" />
+    <Exec Command="&quot;$(SolutionDir)\PreBuildTask\bin\$(Configuration)\$(DotNetVersion)\PreBuildTask.exe&quot;" />
   </Target>
 </Project>

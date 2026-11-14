@@ -6,28 +6,30 @@ namespace NFSRaider.Helpers
 {
     public static class FileRead
     {
-        public static uint[] ReadFile(string filePath, long startOffset, long endOffset)
+        public static ulong[] ReadFile(string filePath, long startOffset, long endOffset, bool isHash64)
         {
-            var array = File.ReadAllBytes(filePath);
+            var hashSize = isHash64 ? sizeof(ulong) : sizeof(uint);
 
-            var arrayOfInts = Array.Empty<uint>();
-
-            using (var ms = new MemoryStream(array))
+            using (var fileStream = File.OpenRead(filePath))
             {
-                ms.Seek(startOffset, SeekOrigin.Begin);
-                endOffset = startOffset >= endOffset ? ms.Length : endOffset;
-                using (var br = new BinaryReader(ms))
+                endOffset = startOffset >= endOffset || endOffset > fileStream.Length ? fileStream.Length : endOffset;
+
+                if (startOffset >= endOffset)
+                    return Array.Empty<ulong>();
+
+                var arrayOfHashes = new ulong[(endOffset - startOffset) / hashSize];
+
+                fileStream.Seek(startOffset, SeekOrigin.Begin);
+                using (var br = new BinaryReader(fileStream))
                 {
-                    var leftover = endOffset % 4;
-                    arrayOfInts = new uint[(endOffset - startOffset) / 4];
-                    for (int loop = 0; br.BaseStream.Position < endOffset - leftover; ++loop)
+                    for (int loop = 0; loop < arrayOfHashes.Length; ++loop)
                     {
-                        arrayOfInts[loop] = br.ReadUInt32();
+                        arrayOfHashes[loop] = isHash64 ? br.ReadUInt64() : br.ReadUInt32();
                     }
                 }
-            }
 
-            return arrayOfInts;
+                return arrayOfHashes;
+            }
         }
 
         public static HashSet<string> ReadFiles(IEnumerable<string> files)

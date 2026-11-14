@@ -16,18 +16,18 @@ namespace NFSRaider.Keys
         {
             var directory = builderClass.Namespace.Replace($"{Assembly.GetExecutingAssembly().EntryPoint.DeclaringType.Namespace}.", string.Empty).Replace('.', '\\');
 
-            return directory;
-        }
-
-        internal static string[] GetDirectoryFiles(string directory)
-        {
             if (!typeof(Builder).Namespace.StartsWith(Assembly.GetExecutingAssembly().GetName().Name))
             {
                 var assemblyDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? "";
                 var solutionDir = Path.GetFullPath(Path.Combine(assemblyDir, @"..\..\..\..\"));
-                directory = solutionDir + directory;
+                return solutionDir + directory;
             }
 
+            return Path.Combine(AppContext.BaseDirectory, directory);
+        }
+
+        internal static string[] GetDirectoryFiles(string directory)
+        {
             if (!Directory.Exists(directory))
             {
                 return Array.Empty<string>();

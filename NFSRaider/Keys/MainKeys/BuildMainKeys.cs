@@ -86,7 +86,7 @@ namespace NFSRaider.Keys.MainKeys
                 CancellationToken = cancellationToken
             }, builder =>
             {
-                var keys = builder.GetKeys();
+                var keys = builder.GetKeys(gameFilter, cancellationToken);
 
                 lock (_lockObject)
                 {

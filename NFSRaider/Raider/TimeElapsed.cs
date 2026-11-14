@@ -49,13 +49,13 @@ namespace NFSRaider.Raider
             Timer.Stop();
         }
 
-        public void Restart()
+        public void Resume()
         {
             if (_timeElapsed != null)
             {
                 _timeElapsed.Enabled = true;
             }
-            Timer.Restart();
+            Timer.Start();
         }
 
         public override string ToString()

@@ -32,15 +32,20 @@ namespace NFSRaider.Raider
         {
             var results = new List<RaiderResult>();
 
-            foreach (var item in Strings)
+            try
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                results.Add(new RaiderResult { Hash = _hashFactory.Hash(item), Value = item, IsKnown = true, IsHash64 = _hashFactory.IsHash64 });
+                foreach (var item in Strings)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    results.Add(new RaiderResult { Hash = _hashFactory.Hash(item), Value = item, IsKnown = true, IsHash64 = _hashFactory.IsHash64 });
+                }
             }
-
-            if (results.Any())
+            finally
             {
-                _sender.UpdateFormDuringBruteforce(results);
+                if (results.Any())
+                {
+                    _sender.UpdateFormDuringBruteforce(results);
+                }
             }
         }
     }

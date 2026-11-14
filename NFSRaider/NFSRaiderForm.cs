@@ -36,7 +36,7 @@ namespace NFSRaider
             CboNumericBaseLst.SelectedIndex = (int)NumericBase.Hexadecimal;
             LblTimeElapsed.Text = string.Empty;
             NumericProcessorsCount.Maximum = Environment.ProcessorCount;
-            NumericProcessorsCount.Value = Environment.ProcessorCount / 2;
+            NumericProcessorsCount.Value = Math.Max(1, Environment.ProcessorCount / 2);
 
 #if DEBUG
             Text += " - Debug";
@@ -63,25 +63,24 @@ namespace NFSRaider
         private Task BruteforceTask { get; set; }
         private bool BruteforceTaskNotFinished() => BruteforceTask?.Status != null && !new[] { TaskStatus.Faulted, TaskStatus.Canceled, TaskStatus.RanToCompletion }.Contains(BruteforceTask.Status);
 
-        private object LockObject { get; } = new object();
-
         public void UpdateFormDuringBruteforce(RaiderResult result)
         {
-            lock (LockObject)
+            Invoke((MethodInvoker)(() =>
             {
                 ListBoxDataSource.Add(result);
-                Invoke((MethodInvoker)(() => ChangedListBoxDataSource()));
-            }
+                ChangedListBoxDataSource();
+            }));
         }
 
 
         public void UpdateFormDuringBruteforce(IEnumerable<RaiderResult> results)
         {
-            lock (LockObject)
+            var resultsList = results.ToList();
+            Invoke((MethodInvoker)(() =>
             {
-                ListBoxDataSource.AddRange(results);
-                Invoke((MethodInvoker)(() => ChangedListBoxDataSource()));
-            }
+                ListBoxDataSource.AddRange(resultsList);
+                ChangedListBoxDataSource();
+            }));
         }
 
         public void GenericMessageBoxDuringBruteForce(string title, string text)
@@ -91,7 +90,7 @@ namespace NFSRaider
                 _timer.Stop();
                 UpdateTimeEllapsed();
                 MessageBox.Show(text, title, MessageBoxButtons.OK, MessageBoxIcon.Information);
-                _timer.Restart();
+                _timer.Resume();
             }));
         }
 
@@ -124,33 +123,70 @@ namespace NFSRaider
 
                 if (TabLoadOptions.SelectedTab == TabLoadOptions.TabPages["TabPageFromFile"])
                 {
-                    if (string.IsNullOrWhiteSpace(FilePath) && !File.Exists(FilePath))
+                    if (string.IsNullOrWhiteSpace(FilePath) || !File.Exists(FilePath))
                         message += $"- File not found.{Environment.NewLine}";
 
                     if (!(ChkUseMainKeys.Checked || ChkUseUserKeys.Checked || ChkUseMergedKeys.Checked))
                         message += $"- You must either use the keys files or try to bruteforce.{Environment.NewLine}";
 
+                    if (RaiderMode == RaiderMode.Unhasher && (!int.TryParse(TxtFileSkipHashes.Text, out var skipHashes) || skipHashes < 0))
+                        message += $"- Skip hashes must be a number equal or greater than zero.{Environment.NewLine}";
+
                     if (string.IsNullOrWhiteSpace(message))
                     {
-                        _timer = new TimeElapsed();
-                        _timer.Start();
+                        BuildKeys buildKeys = null;
+                        var hashesFromFile = Array.Empty<ulong>();
+                        var stringsFromFile = Array.Empty<string>();
 
                         if (RaiderMode == RaiderMode.Unhasher)
                         {
-                            var file = Raider.FileRaid.Open(TxtFileStartOffset.Text, TxtFileEndOffset.Text, TxtFileReadHashes.Text, TxtFileSkipHashes.Text, FilePath);
-                            var listBox = Raider.FileRaid.UnhashFromFile(UnhashingEndianness, HashFactory, file, CaseFactory, NumericProcessorsCount.Value, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked);
-                            ListBoxDataSource = listBox;
-                            ChangedListBoxDataSource();
+                            buildKeys = new BuildKeys(HashFactory, CaseFactory, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, NumericProcessorsCount.Value);
+                            hashesFromFile = Raider.FileRaid.Open(TxtFileStartOffset.Text, TxtFileEndOffset.Text, TxtFileReadHashes.Text, TxtFileSkipHashes.Text, FilePath, HashFactory.IsHash64);
                         }
                         else if (RaiderMode == RaiderMode.Hasher)
                         {
-                            var file = Raider.FileRaid.Open(FilePath);
-                            var listBox = Raider.FileRaid.HashFromFile(HashFactory, file);
-                            ListBoxDataSource = listBox;
-                            ChangedListBoxDataSource();
+                            stringsFromFile = Raider.FileRaid.Open(FilePath);
                         }
 
-                        BruteforceFinished();
+                        CancellationTokenSource = new CancellationTokenSource();
+                        DisableComponentsDuringBruteforce();
+
+                        _timer = new TimeElapsed();
+
+                        if (RaiderMode == RaiderMode.Unhasher)
+                            GenericMessageBoxDuringBruteForce("Info", $"{Raider.FileRaid.CountUniqueHashes(UnhashingEndianness, HashFactory.IsHash64, hashesFromFile)} unique hashes identified");
+                        else if (RaiderMode == RaiderMode.Hasher)
+                            GenericMessageBoxDuringBruteForce("Info", $"{stringsFromFile.Distinct().Count()} unique strings identified");
+
+                        _timer.Start();
+
+                        BruteforceTask = Task.Run(() =>
+                        {
+                            var results = new List<RaiderResult>();
+
+                            try
+                            {
+                                if (RaiderMode == RaiderMode.Unhasher)
+                                    results = Raider.FileRaid.UnhashFromFile(UnhashingEndianness, HashFactory, hashesFromFile, buildKeys, CancellationTokenSource.Token);
+                                else if (RaiderMode == RaiderMode.Hasher)
+                                    Raider.FileRaid.HashFromFile(HashFactory, stringsFromFile, results, CancellationTokenSource.Token);
+                            }
+                            finally
+                            {
+                                if (results.Any())
+                                {
+                                    Invoke((MethodInvoker)(() =>
+                                    {
+                                        ListBoxDataSource = results;
+                                        ChangedListBoxDataSource();
+                                    }));
+                                }
+                            }
+                        }, CancellationTokenSource.Token).ContinueWith(t => Invoke((MethodInvoker)(() => BruteforceFinished(t))));
+
+                        await BruteforceTask;
+
+                        ComponentsChanged();
                     }
                     else
                     {
@@ -191,7 +227,7 @@ namespace NFSRaider
                             {
                                 bruteForce.Raid(CancellationTokenSource.Token);
                             }, default, CancellationTokenSource.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default)
-                            .ContinueWith(t => Invoke((MethodInvoker)(() => BruteforceFinished())));
+                            .ContinueWith(t => Invoke((MethodInvoker)(() => BruteforceFinished(t))));
 
                             await BruteforceTask;
 
@@ -222,7 +258,7 @@ namespace NFSRaider
                             BruteforceTask = Task.Run(() =>
                             {
                                 hashStrings.HashStrings(CancellationTokenSource.Token);
-                            }, CancellationTokenSource.Token).ContinueWith(t => Invoke((MethodInvoker)(() => BruteforceFinished())));
+                            }, CancellationTokenSource.Token).ContinueWith(t => Invoke((MethodInvoker)(() => BruteforceFinished(t))));
 
                             await BruteforceTask;
 
@@ -238,22 +274,34 @@ namespace NFSRaider
             }
             catch (Exception ex)
             {
-                if (MessageBox.Show($"An exception has occurred! You can check the details below:{Environment.NewLine}{Environment.NewLine}" +
-                    ex.ToString() +
-                    $"{Environment.NewLine}{Environment.NewLine}Do you want to continue anyway? The application may not work properly.", "Exception", MessageBoxButtons.YesNo, MessageBoxIcon.Error) == DialogResult.No)
-                {
-                    Application.Exit();
-                }
+                ComponentsChanged();
+                ShowException(ex);
             }
         }
 
-        private void BruteforceFinished()
+        private static void ShowException(Exception ex)
+        {
+            if (MessageBox.Show($"An exception has occurred! You can check the details below:{Environment.NewLine}{Environment.NewLine}" +
+                ex.ToString() +
+                $"{Environment.NewLine}{Environment.NewLine}Do you want to continue anyway? The application may not work properly.", "Exception", MessageBoxButtons.YesNo, MessageBoxIcon.Error) == DialogResult.No)
+            {
+                Application.Exit();
+            }
+        }
+
+        private void BruteforceFinished(Task task = null)
         {
             _timer.StopAndDispose();
             UpdateTimeEllapsed();
             _timer = null;
             GC.Collect();
-            MessageBox.Show("Completed!", "Results", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+            if (task?.IsFaulted == true)
+                ShowException(task.Exception.GetBaseException());
+            else if (task?.IsCanceled == true)
+                MessageBox.Show("Stopped!", "Results", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            else
+                MessageBox.Show("Completed!", "Results", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         private void BtnClear_Click(object sender, EventArgs e)
@@ -394,9 +442,11 @@ namespace NFSRaider
             if (MessageBox.Show($"This will merge all the files in the folders {string.Join(" and ", keysToCombine)} into a single file, may take some time and can use a lot of RAM memory if there are a lot of .txt files.{Environment.NewLine}Do you want to continue?", "Create merged list of keys", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
             {
                 var getAllKeys = new BuildKeys(HashFactory, CaseFactory, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, NumericProcessorsCount.Value);
-                getAllKeys.WriteKeysToFile();
+                var keysFileCreated = getAllKeys.WriteKeysToFile();
                 GC.Collect();
-                MessageBox.Show("Keys file created!", "Success!", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                if (keysFileCreated)
+                    MessageBox.Show("Keys file created!", "Success!", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 
@@ -418,7 +468,7 @@ namespace NFSRaider
                 TxtFileReadHashes.Text = "0";
         }
 
-        private void TxtFileSkipHashes_TextChanged(object sender, EventArgs e)
+        private void TxtFileSkipHashes_Leave(object sender, EventArgs e)
         {
             if (string.IsNullOrWhiteSpace(TxtFileSkipHashes.Text))
                 TxtFileSkipHashes.Text = "0";
@@ -432,15 +482,15 @@ namespace NFSRaider
 
         private void NumericMaxVariations_Leave(object sender, EventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(NumericProcessorsCount.Text))
-                NumericProcessorsCount.Text = "0";
+            if (string.IsNullOrWhiteSpace(NumericMaxVariations.Text))
+                NumericMaxVariations.Text = "1";
         }
 
 
         private void NumericProcessorsCount_Leave(object sender, EventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(NumericMaxVariations.Text))
-                NumericMaxVariations.Text = "1";
+            if (string.IsNullOrWhiteSpace(NumericProcessorsCount.Text))
+                NumericProcessorsCount.Text = "1";
         }
 
         private void ChkBruteforceWithRepetition_CheckedChanged(object sender, EventArgs e)
@@ -549,9 +599,9 @@ namespace NFSRaider
                 return;
             }
 
-            var selected = LstUnhashed.SelectedIndex < 0 ? 0 : LstUnhashed.SelectedIndex;
+            var selected = LstUnhashed.SelectedIndex;
 
-            var rowStart = selected;
+            var rowStart = selected >= 0 ? selected : (forward ? 0 : LstUnhashed.Items.Count - 1);
             var rowEnd = LstUnhashed.Items.Count - 1;
             var rowStep = forward ? 1 : -1;
 
@@ -579,6 +629,10 @@ namespace NFSRaider
                         break;
                     }
                 }
+
+                if (selected < 0)
+                    return;
+
                 rowStart = forward ? 0 : LstUnhashed.Items.Count - 1;
                 doneFullLoop = true;
             }
@@ -674,10 +728,7 @@ namespace NFSRaider
 
         private void BtnUpdateList_Click(object sender, EventArgs e)
         {
-            lock (LockObject)
-            {
-                ChangedListBoxDataSource();
-            }
+            ChangedListBoxDataSource();
         }
 
         private void LstUnhashed_KeyDown(object sender, KeyEventArgs e)
@@ -696,6 +747,7 @@ namespace NFSRaider
 
             BtnStartStop.Text = "Start";
             ImportBruteforceConfigurationToolStripMenuItem.Enabled = true;
+            MenuLoadUnresolvedHashesToolStripMenuItem.Enabled = true;
             BtnClear.Enabled = true;
             CreateMergedKeysFileToolStripMenuItem.Enabled = ChkUseMainKeys.Checked || ChkUseUserKeys.Checked;
             CboRaiderMode.Enabled = true;
@@ -806,6 +858,12 @@ namespace NFSRaider
             BtnStartStop.Text = "Stop";
 
             ImportBruteforceConfigurationToolStripMenuItem.Enabled = false;
+            MenuLoadUnresolvedHashesToolStripMenuItem.Enabled = false;
+            BtnLoadFile.Enabled = false;
+            TxtFileStartOffset.Enabled = false;
+            TxtFileEndOffset.Enabled = false;
+            TxtFileReadHashes.Enabled = false;
+            TxtFileSkipHashes.Enabled = false;
             TxtLoadFromText.Enabled = false;
             BtnClear.Enabled = false;
             TxtPrefixes.Enabled = false;
@@ -833,41 +891,58 @@ namespace NFSRaider
             using var fileDialog = new OpenFileDialog();
             if (fileDialog.ShowDialog() == DialogResult.OK)
             {
-                using (var r = new StreamReader(fileDialog.FileName))
+                try
                 {
-                    var json = r.ReadToEnd();
-                    var importedData = JsonSerializer.Deserialize<RaiderConfiguration>(json, new JsonSerializerOptions
+                    using (var r = new StreamReader(fileDialog.FileName))
                     {
-                        PropertyNameCaseInsensitive = true
-                    });
+                        var json = r.ReadToEnd();
+                        var importedData = JsonSerializer.Deserialize<RaiderConfiguration>(json, new JsonSerializerOptions
+                        {
+                            PropertyNameCaseInsensitive = true
+                        });
 
-                    if (importedData == null)
-                        return;
+                        if (importedData == null)
+                            return;
 
-                    NumericMinVariations.Value = importedData.MinVariations ?? NumericMinVariations.Value;
-                    NumericMaxVariations.Value = importedData.MaxVariations ?? NumericMaxVariations.Value;
-                    NumericProcessorsCount.Value = importedData.ProcessorsCount ?? NumericProcessorsCount.Value;
-                    CboNumericBase.SelectedIndex = importedData.NumericBase ?? CboNumericBase.SelectedIndex;
-                    ChkBruteforceWithRepetition.Checked = importedData.WithRepetition ?? ChkBruteforceWithRepetition.Checked;
-                    CboEndianness.SelectedIndex = importedData.Endianess ?? CboEndianness.SelectedIndex;
-                    CboHashTypes.SelectedIndex = importedData.HashType ?? CboHashTypes.SelectedIndex;
+                        NumericMinVariations.Value = GetValidValue(NumericMinVariations, importedData.MinVariations);
+                        NumericMaxVariations.Value = GetValidValue(NumericMaxVariations, importedData.MaxVariations);
+                        NumericProcessorsCount.Value = GetValidValue(NumericProcessorsCount, importedData.ProcessorsCount);
+                        CboNumericBase.SelectedIndex = GetValidIndex(CboNumericBase, importedData.NumericBase);
+                        ChkBruteforceWithRepetition.Checked = importedData.WithRepetition ?? ChkBruteforceWithRepetition.Checked;
+                        CboEndianness.SelectedIndex = GetValidIndex(CboEndianness, importedData.Endianess);
+                        CboHashTypes.SelectedIndex = GetValidIndex(CboHashTypes, importedData.HashType);
 
-                    if (!string.IsNullOrWhiteSpace(importedData.Prefixes))
-                        TxtPrefixes.Text = importedData.Prefixes;
+                        if (!string.IsNullOrWhiteSpace(importedData.Prefixes))
+                            TxtPrefixes.Text = importedData.Prefixes;
 
-                    if (!string.IsNullOrWhiteSpace(importedData.Suffixes))
-                        TxtSuffixes.Text = importedData.Suffixes;
+                        if (!string.IsNullOrWhiteSpace(importedData.Suffixes))
+                            TxtSuffixes.Text = importedData.Suffixes;
 
-                    if (!string.IsNullOrWhiteSpace(importedData.WordsBetweenVariations))
-                        TxtWordsBetweenVariations.Text = importedData.WordsBetweenVariations;
+                        if (!string.IsNullOrWhiteSpace(importedData.WordsBetweenVariations))
+                            TxtWordsBetweenVariations.Text = importedData.WordsBetweenVariations;
 
-                    if (!string.IsNullOrWhiteSpace(importedData.Variations))
-                        TxtVariations.Text = importedData.Variations;
+                        if (!string.IsNullOrWhiteSpace(importedData.Variations))
+                            TxtVariations.Text = importedData.Variations;
 
-                    if (!string.IsNullOrWhiteSpace(importedData.LoadedFromText))
-                        TxtLoadFromText.Text = importedData.LoadedFromText;
+                        if (!string.IsNullOrWhiteSpace(importedData.LoadedFromText))
+                            TxtLoadFromText.Text = importedData.LoadedFromText;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    ShowException(ex);
                 }
             }
+        }
+
+        private static decimal GetValidValue(NumericUpDown numeric, decimal? value)
+        {
+            return Math.Clamp(value ?? numeric.Value, numeric.Minimum, numeric.Maximum);
+        }
+
+        private static int GetValidIndex(ComboBox comboBox, int? index)
+        {
+            return index >= 0 && index < comboBox.Items.Count ? index.Value : comboBox.SelectedIndex;
         }
 
         private void MenuExportBruteforceConfigurationToolStripMenuItem_Click(object sender, EventArgs e)

@@ -9,19 +9,20 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 
 namespace NFSRaider.Raider
 {
     public static class FileRaid
     {
-        public static ulong[] Open(string txtStartOffset, string txtEndOffset, string txtReadHashes, string txtSkipHashes, string filePath)
+        public static ulong[] Open(string txtStartOffset, string txtEndOffset, string txtReadHashes, string txtSkipHashes, string filePath, bool isHash64)
         {
             var startOffset = Convert.ToInt64(txtStartOffset);
             var endOffset = Convert.ToInt64(txtEndOffset);
             var readHashes = Convert.ToInt32(txtReadHashes);
             var skipHashes = Convert.ToInt32(txtSkipHashes);
 
-            var arrayFromFile = FileRead.ReadFile(filePath, startOffset, endOffset);
+            var arrayFromFile = FileRead.ReadFile(filePath, startOffset, endOffset, isHash64);
             var arrayFromFileWithHashesSkipped = new List<ulong>();
 
             var countHashesRead = 1;
@@ -60,9 +61,17 @@ namespace NFSRaider.Raider
             return listString.ToArray();
         }
 
-        public static List<RaiderResult> UnhashFromFile(Endianness unhashingEndianness, HashFactory hashFactory, ulong[] arrayFromFile, CaseFactory caseFactory, decimal processorCount, bool checkForMainKeys, bool checkForUserKeys, bool checkMergedKeys)
+        public static int CountUniqueHashes(Endianness unhashingEndianness, bool isHash64, ulong[] arrayFromFile)
         {
-            var allKeys = new BuildKeys(hashFactory, caseFactory, checkForMainKeys, checkForUserKeys, checkMergedKeys, processorCount).GetKeyValue();
+            if (unhashingEndianness == Endianness.Both)
+                return arrayFromFile.Concat(arrayFromFile.Select(h => Hashes.Reverse(h, isHash64))).Distinct().Count();
+
+            return arrayFromFile.Distinct().Count();
+        }
+
+        public static List<RaiderResult> UnhashFromFile(Endianness unhashingEndianness, HashFactory hashFactory, ulong[] arrayFromFile, BuildKeys buildKeys, CancellationToken cancellationToken = default)
+        {
+            var allKeys = buildKeys.GetKeyValue(cancellationToken: cancellationToken);
             var listBox = new List<RaiderResult>();
             var isKnown = false;
 
@@ -107,16 +116,13 @@ namespace NFSRaider.Raider
             return listBox;
         }
 
-        public static List<RaiderResult> HashFromFile(HashFactory hashFactory, string[] arrayFromFile)
+        public static void HashFromFile(HashFactory hashFactory, string[] arrayFromFile, List<RaiderResult> results, CancellationToken cancellationToken = default)
         {
-            var listBox = new List<RaiderResult>();
-
             foreach (var hashString in arrayFromFile)
             {
-                listBox.Add(new RaiderResult() { Hash = hashFactory.Hash(hashString), Value = hashString, IsKnown = true, IsHash64 = hashFactory.IsHash64 });
+                cancellationToken.ThrowIfCancellationRequested();
+                results.Add(new RaiderResult() { Hash = hashFactory.Hash(hashString), Value = hashString, IsKnown = true, IsHash64 = hashFactory.IsHash64 });
             }
-
-            return listBox;
         }
     }
 }

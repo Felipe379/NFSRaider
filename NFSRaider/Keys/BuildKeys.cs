@@ -88,7 +88,7 @@ namespace NFSRaider.Keys
             foreach (var unresolvedKey in unresolvedKeys)
             {
                 hash = metadata = key = string.Empty;
-                if (Hashes.IsValidHash(unresolvedKey, _hashFactory.IsHash64, defaultNumericBase))
+                if (_hashFactory.IsHash64 ? Hashes.IsHash64(unresolvedKey, defaultNumericBase) : Hashes.IsHash32(unresolvedKey, defaultNumericBase))
                 {
                     hash = unresolvedKey;
                 }
@@ -206,7 +206,7 @@ namespace NFSRaider.Keys
             return mergedKeys;
         }
 
-        public void WriteKeysToFile(Game? gameFilter = null, CancellationToken cancellationToken = default)
+        public bool WriteKeysToFile(Game? gameFilter = null, CancellationToken cancellationToken = default)
         {
             var keys = new HashSet<string>(GetKeys(gameFilter, cancellationToken));
             try
@@ -218,10 +218,13 @@ namespace NFSRaider.Keys
                         writer.Write($"{key}{Environment.NewLine}");
                     }
                 }
+
+                return true;
             }
             catch (Exception exp)
             {
                 MessageBox.Show($"Failed to write keys file. Error:{Environment.NewLine}{exp.Message}");
+                return false;
             }
         }
     }
