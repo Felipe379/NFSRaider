@@ -15,7 +15,10 @@ namespace NFSRaider.Keys.MainKeys.Cars
             if (gameFilter != null)
                 files = FilterPerGame(files, gameFilter.Value).Select(d => d.file).ToArray();
 
-            var cars = new HashSet<string>(FileRead.ReadFiles(files));
+            var cars = new HashSet<string>();
+
+            foreach (var file in files)
+                cars.UnionWith(FileRead.ReadAllLinesCached(file));
 
             return cars;
         }

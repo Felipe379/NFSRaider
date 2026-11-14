@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 
@@ -6,6 +7,9 @@ namespace NFSRaider.Helpers
 {
     public static class FileRead
     {
+        private static ConcurrentDictionary<string, (DateTime LastWrite, long Length, string[] Lines)> LinesCache { get; } =
+            new ConcurrentDictionary<string, (DateTime LastWrite, long Length, string[] Lines)>();
+
         public static ulong[] ReadFile(string filePath, long startOffset, long endOffset, bool isHash64)
         {
             var hashSize = isHash64 ? sizeof(ulong) : sizeof(uint);
@@ -37,12 +41,22 @@ namespace NFSRaider.Helpers
             var keys = new HashSet<string>();
 
             foreach (var file in files)
-            {
-                var lines = File.ReadAllLines(file);
-                keys.UnionWith(lines);
-            }
+                keys.UnionWith(File.ReadLines(file));
 
             return keys;
+        }
+
+        public static string[] ReadAllLinesCached(string file)
+        {
+            var info = new FileInfo(file);
+
+            if (LinesCache.TryGetValue(file, out var cached) && cached.LastWrite == info.LastWriteTimeUtc && cached.Length == info.Length)
+                return cached.Lines;
+
+            var lines = File.ReadAllLines(file);
+            LinesCache[file] = (info.LastWriteTimeUtc, info.Length, lines);
+
+            return lines;
         }
     }
 }

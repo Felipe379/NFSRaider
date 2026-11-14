@@ -14,5 +14,13 @@
         public int? NumericBase { get; set; }
         public int? HashType { get; set; }
         public int? Endianess { get; set; }
+        public bool? TryToBruteforce { get; set; }
+        public bool? UseMainKeys { get; set; }
+        public bool? UseUserKeys { get; set; }
+        public bool? UseMergedKeys { get; set; }
+        public int? ForceHashListCase { get; set; }
+        public int? LoadOptionsTab { get; set; }
+        public int? RaiderMode { get; set; }
+        public string FilePath { get; set; }
     }
 }

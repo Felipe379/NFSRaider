@@ -21,26 +21,27 @@ namespace NFSRaider.Keys.MainKeys.Tracks
 {
     public class BuildTracks : Builder
     {
+        public static IEnumerable<Builder> Builders => new Builder[]
+        {
+            new BuildParameterSets(),
+            new BuildPositionMarkers(),
+            new BuildCollisionVolumes(),
+            new BuildAnimations(),
+            new BuildEventTriggers(),
+            new BuildEventSequencers(),
+            new BuildLightFlaresPack(),
+            new BuildLightSourcesPack(),
+            new BuildBarrierGroups(),
+            new BuildSceneryGroups(),
+            new BuildSolids(),
+            new BuildSmokeable(),
+            new BuildTextures(),
+            new BuildTroughBoundaries(),
+        };
+
         public override HashSet<string> GetKeys(Game? gameFilter = null, CancellationToken cancellationToken = default)
         {
-            var streamFiles = new HashSet<string>(
-                new BuildParameterSets().GetKeys(gameFilter, cancellationToken)
-                .Concat(new BuildPositionMarkers().GetKeys(gameFilter, cancellationToken))
-                .Concat(new BuildCollisionVolumes().GetKeys(gameFilter, cancellationToken))
-                .Concat(new BuildAnimations().GetKeys(gameFilter, cancellationToken))
-                .Concat(new BuildEventTriggers().GetKeys(gameFilter, cancellationToken))
-                .Concat(new BuildEventSequencers().GetKeys(gameFilter, cancellationToken))
-                .Concat(new BuildLightFlaresPack().GetKeys(gameFilter, cancellationToken))
-                .Concat(new BuildLightSourcesPack().GetKeys(gameFilter, cancellationToken))
-                .Concat(new BuildBarrierGroups().GetKeys(gameFilter, cancellationToken))
-                .Concat(new BuildSceneryGroups().GetKeys(gameFilter, cancellationToken))
-                .Concat(new BuildSolids().GetKeys(gameFilter, cancellationToken))
-                .Concat(new BuildSmokeable().GetKeys(gameFilter, cancellationToken))
-                .Concat(new BuildTextures().GetKeys(gameFilter, cancellationToken))
-                .Concat(new BuildTroughBoundaries().GetKeys(gameFilter, cancellationToken))
-                );
-
-            return streamFiles;
+            return new HashSet<string>(Builders.SelectMany(builder => builder.GetKeys(gameFilter, cancellationToken)));
         }
     }
 }

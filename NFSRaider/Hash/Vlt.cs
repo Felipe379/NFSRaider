@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 namespace NFSRaider.Hash
@@ -12,69 +14,99 @@ namespace NFSRaider.Hash
             return Hash32(stringToHash);
         }
 
+        public override byte[] GetBytes(string stringToHash)
+        {
+            return Encoding.ASCII.GetBytes(stringToHash);
+        }
+
+        public override ulong Hash(ReadOnlySpan<byte> bytesToHash)
+        {
+            return Hash32(bytesToHash);
+        }
+
+        public override HashState Begin()
+        {
+            return Begin32();
+        }
+
+        public override void Absorb(ref HashState state, ReadOnlySpan<byte> bytesToHash)
+        {
+            Absorb32(ref state, bytesToHash);
+        }
+
+        public override ulong Finish(HashState state, ReadOnlySpan<byte> bytesToHash)
+        {
+            return Finish32(state, bytesToHash);
+        }
+
         public static uint Hash32(string str)
         {
-            var arr = Encoding.ASCII.GetBytes(str);
-            uint a = 0x9E3779B9;
-            uint b = 0x9E3779B9;
-            uint c = 0xABCDEF00;
-            int v1 = 0;
-            int v2 = arr.Length;
+            return Hash32(Encoding.ASCII.GetBytes(str));
+        }
 
-            while (v2 >= 12)
+        public static uint HashHex32(uint value)
+        {
+            Span<byte> hex = stackalloc byte[10];
+            hex[0] = (byte)'0';
+            hex[1] = (byte)'x';
+
+            for (int i = hex.Length - 1; i >= 2; i--)
             {
-                a += BitConverter.ToUInt32(arr, v1);
-                b += BitConverter.ToUInt32(arr, v1 + 4);
-                c += BitConverter.ToUInt32(arr, v1 + 8);
+                var nibble = value & 0xF;
+                hex[i] = (byte)(nibble < 10 ? '0' + nibble : 'a' + nibble - 10);
+                value >>= 4;
+            }
+
+            return Hash32(hex);
+        }
+
+        public static uint Hash32(ReadOnlySpan<byte> arr)
+        {
+            return Finish32(Begin32(), arr);
+        }
+
+        public static HashState Begin32()
+        {
+            return new HashState { A = 0x9E3779B9, B = 0x9E3779B9, C = 0xABCDEF00 };
+        }
+
+        public static void Absorb32(ref HashState state, ReadOnlySpan<byte> arr)
+        {
+            var a = (uint)state.A;
+            var b = (uint)state.B;
+            var c = (uint)state.C;
+            var offset = state.Length;
+
+            while (arr.Length - offset >= 12)
+            {
+                a += BinaryPrimitives.ReadUInt32LittleEndian(arr[offset..]);
+                b += BinaryPrimitives.ReadUInt32LittleEndian(arr[(offset + 4)..]);
+                c += BinaryPrimitives.ReadUInt32LittleEndian(arr[(offset + 8)..]);
                 Mix32_1(ref a, ref b, ref c);
-                v1 += 12;
-                v2 -= 12;
+                offset += 12;
             }
 
-            c += (uint)arr.Length;
+            state.A = a;
+            state.B = b;
+            state.C = c;
+            state.Length = offset;
+        }
 
-            switch (v2)
-            {
-                case 11:
-                    c += (uint)arr[10 + v1] << 24;
-                    goto case 10;
-                case 10:
-                    c += (uint)arr[9 + v1] << 16;
-                    goto case 9;
-                case 9:
-                    c += (uint)arr[8 + v1] << 8;
-                    goto case 8;
-                case 8:
-                    b += (uint)arr[7 + v1] << 24;
-                    goto case 7;
-                case 7:
-                    b += (uint)arr[6 + v1] << 16;
-                    goto case 6;
-                case 6:
-                    b += (uint)arr[5 + v1] << 8;
-                    goto case 5;
-                case 5:
-                    b += arr[4 + v1];
-                    goto case 4;
-                case 4:
-                    a += (uint)arr[3 + v1] << 24;
-                    goto case 3;
-                case 3:
-                    a += (uint)arr[2 + v1] << 16;
-                    goto case 2;
-                case 2:
-                    a += (uint)arr[1 + v1] << 8;
-                    goto case 1;
-                case 1:
-                    a += arr[v1];
-                    break;
-                default:
-                    break;
-            }
+        public static uint Finish32(HashState state, ReadOnlySpan<byte> arr)
+        {
+            Absorb32(ref state, arr);
+
+            Span<byte> tail = stackalloc byte[12];
+            arr[state.Length..].CopyTo(tail);
+
+            var a = (uint)state.A + BinaryPrimitives.ReadUInt32LittleEndian(tail);
+            var b = (uint)state.B + BinaryPrimitives.ReadUInt32LittleEndian(tail[4..]);
+            var c = (uint)state.C + (uint)arr.Length + (BinaryPrimitives.ReadUInt32LittleEndian(tail[8..]) << 8);
 
             return Mix32_2(a, b, c);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void Mix32_1(ref uint a, ref uint b, ref uint c)
         {
             a = c >> 13 ^ (a - b - c);
@@ -88,6 +120,7 @@ namespace NFSRaider.Hash
             c = b >> 15 ^ (c - a - b);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static uint Mix32_2(uint a, uint b, uint c)
         {
             a = c >> 13 ^ (a - b - c);

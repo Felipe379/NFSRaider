@@ -44,7 +44,7 @@ namespace NFSRaider.Keys.MainKeys.PartsLists
                 }
             }
 
-            var parts = new HashSet<string>(
+            allParts.UnionWith(
                 new BuildHotPursuit2PartsList().GetAllHotPursuit2Parts()
                 .Concat(new BuildUnderground1PartsList().GetAllUnderground1Parts())
                 .Concat(new BuildUnderground2PartsList().GetAllUnderground2Parts())
@@ -52,9 +52,7 @@ namespace NFSRaider.Keys.MainKeys.PartsLists
                 .Concat(new BuildWorldPartsList().GetAllWorldParts())
                 );
 
-            parts.UnionWith(allParts);
-
-            return parts;
+            return allParts;
         }
     }
 }

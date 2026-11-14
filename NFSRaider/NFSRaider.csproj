@@ -3,10 +3,8 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>$(DotNetVersion)-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
+    <TieredPGO>true</TieredPGO>
   </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="Combinatorics" Version="2.0.0" />
-  </ItemGroup>
   <ItemGroup>
     <Content Include="Keys\**\*.txt">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>

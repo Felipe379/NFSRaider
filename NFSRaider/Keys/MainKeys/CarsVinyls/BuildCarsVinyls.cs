@@ -24,6 +24,7 @@ namespace NFSRaider.Keys.MainKeys.CarsVinyls
             var sharedFiles = filteredFiles.Where(f => f.matchedFlag == Game.Shared).ToArray();
             var groups = filteredFiles.GroupBy(f => f.matchedFlag);
             var missingGroups = Enum.GetValues(typeof(Game)).Cast<Game>().Except(groups.Select(g => g.Key)).DefaultIfEmpty((Game)0).Aggregate((acc, g) => acc | g);
+            var sharedVinyls = FileRead.ReadFiles(sharedFiles.Select(f => f.file));
 
             foreach (var group in groups)
             {
@@ -34,10 +35,9 @@ namespace NFSRaider.Keys.MainKeys.CarsVinyls
                     ? missingGroups
                     : group.Key;
 
-                var filesToProcess = group.Select(f => f.file).Concat(sharedFiles.Select(f => f.file));
-
-                var carList = new HashSet<string>(new BuildCars().GetKeys(filter, cancellationToken));
-                var vinyls = new HashSet<string>(FileRead.ReadFiles(filesToProcess));
+                var carList = new BuildCars().GetKeys(filter, cancellationToken);
+                var vinyls = FileRead.ReadFiles(group.Select(f => f.file));
+                vinyls.UnionWith(sharedVinyls);
 
                 foreach (var car in carList)
                 {

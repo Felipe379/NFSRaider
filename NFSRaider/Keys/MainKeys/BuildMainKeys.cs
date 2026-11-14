@@ -24,7 +24,9 @@ using NFSRaider.Keys.MainKeys.SunInfos;
 using NFSRaider.Keys.MainKeys.Textures;
 using NFSRaider.Keys.MainKeys.Tracks;
 using NFSRaider.Keys.MainKeys.VltList;
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -50,8 +52,6 @@ namespace NFSRaider.Keys.MainKeys
                 mainKeys.Add(i.ToString());
             }
 
-            mainKeys.UnionWith(new BuildPartsList().GetAllParts());
-
             var builders = new List<Builder>
             {
                 new BuildAcidEffects(),
@@ -76,17 +76,20 @@ namespace NFSRaider.Keys.MainKeys
                 new BuildSolids(),
                 new BuildSunInfos(),
                 new BuildTextures(),
-                new BuildTracks(),
                 new BuildVlt(),
             };
+            builders.AddRange(BuildTracks.Builders);
 
-            Parallel.ForEach(builders, new ParallelOptions
+            var sources = new List<Func<HashSet<string>>> { () => new BuildPartsList().GetAllParts() };
+            sources.AddRange(builders.Select(builder => (Func<HashSet<string>>)(() => builder.GetKeys(gameFilter, cancellationToken))));
+
+            Parallel.ForEach(sources, new ParallelOptions
             {
                 MaxDegreeOfParallelism = _processorCount,
                 CancellationToken = cancellationToken
-            }, builder =>
+            }, source =>
             {
-                var keys = builder.GetKeys(gameFilter, cancellationToken);
+                var keys = source();
 
                 lock (_lockObject)
                 {

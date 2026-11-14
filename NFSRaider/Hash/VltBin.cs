@@ -1,4 +1,7 @@
-﻿namespace NFSRaider.Hash
+﻿using System;
+using System.Text;
+
+namespace NFSRaider.Hash
 {
     public class VltBin : HashFactory
     {
@@ -9,12 +12,39 @@
             return Hash32(stringToHash);
         }
 
+        public override byte[] GetBytes(string stringToHash)
+        {
+            return Encoding.Latin1.GetBytes(stringToHash);
+        }
+
+        public override ulong Hash(ReadOnlySpan<byte> bytesToHash)
+        {
+            return Hash32(bytesToHash);
+        }
+
+        public override HashState Begin()
+        {
+            return Bin.Begin32();
+        }
+
+        public override void Absorb(ref HashState state, ReadOnlySpan<byte> bytesToHash)
+        {
+            Bin.Absorb32(ref state, bytesToHash);
+        }
+
+        public override ulong Finish(HashState state, ReadOnlySpan<byte> bytesToHash)
+        {
+            return Vlt.HashHex32(Bin.Finish32(state, bytesToHash));
+        }
+
         public static uint Hash32(string stringToHash)
         {
-            var binHashString = "0x" + Bin.Hash32(stringToHash).ToString("x8");
-            var vltHash = Vlt.Hash32(binHashString);
+            return Vlt.HashHex32(Bin.Hash32(stringToHash));
+        }
 
-            return vltHash;
+        public static uint Hash32(ReadOnlySpan<byte> bytesToHash)
+        {
+            return Vlt.HashHex32(Bin.Hash32(bytesToHash));
         }
     }
 }

@@ -1,5 +1,4 @@
-﻿using Combinatorics.Collections;
-using NFSRaider.Case;
+﻿using NFSRaider.Case;
 using NFSRaider.Enums;
 using NFSRaider.Hash;
 using NFSRaider.Helpers;
@@ -19,7 +18,7 @@ using System.Windows.Forms;
 
 namespace NFSRaider
 {
-    public partial class NFSRaiderForm : Form
+    public partial class NFSRaiderForm : Form, IRaiderSender
     {
         public NFSRaiderForm()
         {
@@ -98,11 +97,18 @@ namespace NFSRaider
         {
             using var fileDialog = new OpenFileDialog();
             if (fileDialog.ShowDialog() == DialogResult.OK)
-            {
-                FilePath = fileDialog.FileName;
-                var text = $"File loaded in {FilePath}";
-                LblStatus.Text = text.Length > 150 ? string.Concat(text.AsSpan(0, 150), "...") : text;
-            }
+                LoadFile(fileDialog.FileName);
+        }
+
+        private void LoadFile(string filePath)
+        {
+            FilePath = filePath;
+            SetStatus($"File loaded in {FilePath}");
+        }
+
+        private void SetStatus(string text)
+        {
+            LblStatus.Text = text.Length > 150 ? string.Concat(text.AsSpan(0, 150), "...") : text;
         }
 
         private async void BtnStartStop_Click(object sender, EventArgs e)
@@ -129,35 +135,41 @@ namespace NFSRaider
                     if (!(ChkUseMainKeys.Checked || ChkUseUserKeys.Checked || ChkUseMergedKeys.Checked))
                         message += $"- You must either use the keys files or try to bruteforce.{Environment.NewLine}";
 
-                    if (RaiderMode == RaiderMode.Unhasher && (!int.TryParse(TxtFileSkipHashes.Text, out var skipHashes) || skipHashes < 0))
-                        message += $"- Skip hashes must be a number equal or greater than zero.{Environment.NewLine}";
+                    if (RaiderMode == RaiderMode.Unhasher)
+                    {
+                        if (!Numeric.TryParseOffset(TxtFileStartOffset.Text, out _))
+                            message += $"- Start offset must be a positive decimal number or a hexadecimal number starting with 0x.{Environment.NewLine}";
+
+                        if (!Numeric.TryParseOffset(TxtFileEndOffset.Text, out _))
+                            message += $"- End offset must be a positive decimal number or a hexadecimal number starting with 0x.{Environment.NewLine}";
+
+                        if (!int.TryParse(TxtFileReadHashes.Text, out var readHashes) || readHashes < 0)
+                            message += $"- Read hashes must be a number equal or greater than zero.{Environment.NewLine}";
+
+                        if (!int.TryParse(TxtFileSkipHashes.Text, out var skipHashes) || skipHashes < 0)
+                            message += $"- Skip hashes must be a number equal or greater than zero.{Environment.NewLine}";
+                    }
 
                     if (string.IsNullOrWhiteSpace(message))
                     {
-                        BuildKeys buildKeys = null;
-                        var hashesFromFile = Array.Empty<ulong>();
-                        var stringsFromFile = Array.Empty<string>();
+                        FileUnhash fileUnhash = null;
+                        FileHash fileHash = null;
 
                         if (RaiderMode == RaiderMode.Unhasher)
                         {
-                            buildKeys = new BuildKeys(HashFactory, CaseFactory, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, NumericProcessorsCount.Value);
-                            hashesFromFile = Raider.FileRaid.Open(TxtFileStartOffset.Text, TxtFileEndOffset.Text, TxtFileReadHashes.Text, TxtFileSkipHashes.Text, FilePath, HashFactory.IsHash64);
+                            var buildKeys = new BuildKeys(HashFactory, CaseFactory, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, NumericProcessorsCount.Value);
+                            fileUnhash = new FileUnhash(this, HashFactory, FilePath, UnhashingEndianness, buildKeys,
+                                TxtFileStartOffset.Text, TxtFileEndOffset.Text, TxtFileReadHashes.Text, TxtFileSkipHashes.Text);
                         }
                         else if (RaiderMode == RaiderMode.Hasher)
                         {
-                            stringsFromFile = Raider.FileRaid.Open(FilePath);
+                            fileHash = new FileHash(this, HashFactory, FilePath);
                         }
 
                         CancellationTokenSource = new CancellationTokenSource();
                         DisableComponentsDuringBruteforce();
 
                         _timer = new TimeElapsed();
-
-                        if (RaiderMode == RaiderMode.Unhasher)
-                            GenericMessageBoxDuringBruteForce("Info", $"{Raider.FileRaid.CountUniqueHashes(UnhashingEndianness, HashFactory.IsHash64, hashesFromFile)} unique hashes identified");
-                        else if (RaiderMode == RaiderMode.Hasher)
-                            GenericMessageBoxDuringBruteForce("Info", $"{stringsFromFile.Distinct().Count()} unique strings identified");
-
                         _timer.Start();
 
                         BruteforceTask = Task.Run(() =>
@@ -166,10 +178,10 @@ namespace NFSRaider
 
                             try
                             {
-                                if (RaiderMode == RaiderMode.Unhasher)
-                                    results = Raider.FileRaid.UnhashFromFile(UnhashingEndianness, HashFactory, hashesFromFile, buildKeys, CancellationTokenSource.Token);
-                                else if (RaiderMode == RaiderMode.Hasher)
-                                    Raider.FileRaid.HashFromFile(HashFactory, stringsFromFile, results, CancellationTokenSource.Token);
+                                if (fileUnhash != null)
+                                    fileUnhash.UnhashFromFile(results, CancellationTokenSource.Token);
+                                else
+                                    fileHash?.HashFromFile(results, CancellationTokenSource.Token);
                             }
                             finally
                             {
@@ -215,11 +227,10 @@ namespace NFSRaider
                             CancellationTokenSource = new CancellationTokenSource();
                             DisableComponentsDuringBruteforce();
 
-                            var bruteForce = new Unhash(this, HashFactory, CaseFactory, GenerateOption, UnhashingEndianness, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, ChkTryToBruteforce.Checked,
+                            var bruteForce = new Unhash(this, HashFactory, CaseFactory, GenerateOption, UnhashingEndianness, TxtLoadFromText.Text, Numeric.Bases[NumericBase].Base,
+                                ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, ChkTryToBruteforce.Checked,
                                 TxtPrefixes.Text, TxtSuffixes.Text, TxtVariations.Text, TxtWordsBetweenVariations.Text, NumericMinVariations.Value, NumericMaxVariations.Value, NumericProcessorsCount.Value);
                             _timer = new TimeElapsed(bruteForce.UpdateTimeElapsed, TimeSpan.FromSeconds(1));
-
-                            bruteForce.SplitHashes(TxtLoadFromText.Text, Numeric.Bases[NumericBase].Base);
 
                             _timer.Start();
 
@@ -252,8 +263,7 @@ namespace NFSRaider
                             _timer = new TimeElapsed();
                             _timer.Start();
 
-                            var hashStrings = new Raider.Hash(this, HashFactory);
-                            hashStrings.SplitStrings(TxtLoadFromText.Text);
+                            var hashStrings = new Raider.Hash(this, HashFactory, TxtLoadFromText.Text);
 
                             BruteforceTask = Task.Run(() =>
                             {
@@ -911,6 +921,24 @@ namespace NFSRaider
                         ChkBruteforceWithRepetition.Checked = importedData.WithRepetition ?? ChkBruteforceWithRepetition.Checked;
                         CboEndianness.SelectedIndex = GetValidIndex(CboEndianness, importedData.Endianess);
                         CboHashTypes.SelectedIndex = GetValidIndex(CboHashTypes, importedData.HashType);
+                        ChkTryToBruteforce.Checked = importedData.TryToBruteforce ?? ChkTryToBruteforce.Checked;
+                        ChkUseMainKeys.Checked = importedData.UseMainKeys ?? ChkUseMainKeys.Checked;
+                        ChkUseUserKeys.Checked = importedData.UseUserKeys ?? ChkUseUserKeys.Checked;
+                        ChkUseMergedKeys.Checked = importedData.UseMergedKeys ?? ChkUseMergedKeys.Checked;
+                        CboForceHashListCase.SelectedIndex = GetValidIndex(CboForceHashListCase, importedData.ForceHashListCase);
+
+                        CboRaiderMode.SelectedIndex = GetValidIndex(CboRaiderMode, importedData.RaiderMode);
+
+                        if (importedData.LoadOptionsTab >= 0 && importedData.LoadOptionsTab < TabLoadOptions.TabCount)
+                            TabLoadOptions.SelectedIndex = importedData.LoadOptionsTab.Value;
+
+                        if (!string.IsNullOrWhiteSpace(importedData.FilePath))
+                        {
+                            if (File.Exists(importedData.FilePath))
+                                LoadFile(importedData.FilePath);
+                            else
+                                SetStatus($"File from the imported configuration was not found: {importedData.FilePath}");
+                        }
 
                         if (!string.IsNullOrWhiteSpace(importedData.Prefixes))
                             TxtPrefixes.Text = importedData.Prefixes;
@@ -926,6 +954,8 @@ namespace NFSRaider
 
                         if (!string.IsNullOrWhiteSpace(importedData.LoadedFromText))
                             TxtLoadFromText.Text = importedData.LoadedFromText;
+
+                        ComponentsChanged();
                     }
                 }
                 catch (Exception ex)
@@ -964,6 +994,14 @@ namespace NFSRaider
                     WithRepetition = ChkBruteforceWithRepetition.Checked,
                     Endianess = CboEndianness.SelectedIndex,
                     HashType = CboHashTypes.SelectedIndex,
+                    TryToBruteforce = ChkTryToBruteforce.Checked,
+                    UseMainKeys = ChkUseMainKeys.Checked,
+                    UseUserKeys = ChkUseUserKeys.Checked,
+                    UseMergedKeys = ChkUseMergedKeys.Checked,
+                    ForceHashListCase = CboForceHashListCase.SelectedIndex,
+                    LoadOptionsTab = TabLoadOptions.SelectedIndex,
+                    RaiderMode = CboRaiderMode.SelectedIndex,
+                    FilePath = FilePath,
                 };
 
                 var dataToExportJson = JsonSerializer.Serialize(dataToExport);

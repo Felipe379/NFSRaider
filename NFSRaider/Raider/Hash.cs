@@ -8,28 +8,32 @@ namespace NFSRaider.Raider
 {
     public class Hash
     {
-        private readonly HashFactory _hashFactory;
-        private readonly NFSRaiderForm _sender;
+        private HashFactory HashFactory { get; }
+        private IRaiderSender Sender { get; }
+        private string TxtStrings { get; }
 
         public HashSet<string> Strings { get; set; }
 
-        public Hash(NFSRaiderForm sender, HashFactory hashFactory)
+        public Hash(IRaiderSender sender, HashFactory hashFactory, string txtStrings)
         {
-            _sender = sender;
-            _hashFactory = hashFactory;
+            Sender = sender;
+            HashFactory = hashFactory;
+            TxtStrings = txtStrings;
         }
 
-        public void SplitStrings(string txtStrings)
+        private void SplitStrings()
         {
-            var strings = txtStrings.Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+            var strings = TxtStrings.Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries).ToList();
 
             Strings = new HashSet<string>(strings);
 
-            _sender.GenericMessageBoxDuringBruteForce("Info", $"{Strings.Count} unique strings identified");
+            Sender.GenericMessageBoxDuringBruteForce("Info", $"{Strings.Count} unique strings identified");
         }
 
         public void HashStrings(CancellationToken cancellationToken)
         {
+            SplitStrings();
+
             var results = new List<RaiderResult>();
 
             try
@@ -37,14 +41,14 @@ namespace NFSRaider.Raider
                 foreach (var item in Strings)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    results.Add(new RaiderResult { Hash = _hashFactory.Hash(item), Value = item, IsKnown = true, IsHash64 = _hashFactory.IsHash64 });
+                    results.Add(new RaiderResult { Hash = HashFactory.Hash(item), Value = item, IsKnown = true, IsHash64 = HashFactory.IsHash64 });
                 }
             }
             finally
             {
                 if (results.Any())
                 {
-                    _sender.UpdateFormDuringBruteforce(results);
+                    Sender.UpdateFormDuringBruteforce(results);
                 }
             }
         }

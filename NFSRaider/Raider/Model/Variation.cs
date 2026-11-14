@@ -1,4 +1,4 @@
-﻿using Combinatorics.Collections;
+﻿using NFSRaider.Enums;
 using System.Collections.Generic;
 
 namespace NFSRaider.Raider.Model

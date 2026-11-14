@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
 
 namespace NFSRaider.Helpers
 {
@@ -8,60 +9,32 @@ namespace NFSRaider.Helpers
     {
         public static IEnumerable<string> SplitBy(this string text, char[] splitBy, char escape, StringSplitOptions stringSplitOptions = StringSplitOptions.None)
         {
-            var word = string.Empty;
+            var word = new StringBuilder();
             var listOfWords = new List<string>();
-            var cancelNextEscape = false;
+
             for (int i = 0; i < text.Length; i++)
             {
-                if (splitBy.Contains(text[i]))
+                var current = text[i];
+
+                if (current == escape && i + 1 < text.Length)
                 {
-                    if (i > 0)
-                    {
-                        if (text[i - 1] == escape && !cancelNextEscape)
-                        {
-                            word = word.Substring(0, word.Length - 1);
-                            word += text[i];
-                        }
-                        else
-                        {
-                            cancelNextEscape = false;
-                            listOfWords.Add(word);
-                            word = string.Empty;
-                        }
-                    }
-                    else
-                    {
-                        listOfWords.Add(word);
-                        word = string.Empty;
-                    }
+                    word.Append(text[++i]);
+                }
+                else if (splitBy.Contains(current))
+                {
+                    if (current == '\r' && i + 1 < text.Length && text[i + 1] == '\n' && splitBy.Contains('\n'))
+                        i++;
+
+                    listOfWords.Add(word.ToString());
+                    word.Clear();
                 }
                 else
                 {
-                    if (i > 0)
-                    {
-                        if (text[i - 1] == escape && text[i] == escape)
-                        {
-                            cancelNextEscape = !cancelNextEscape;
-                            if (cancelNextEscape)
-                            {
-                                word = word.Substring(0, word.Length - 1);
-                            }
-                        }
-                        else if (!cancelNextEscape && text[i - 1] == escape)
-                        {
-                            word = word.Substring(0, word.Length - 1);
-                        }
-                        else if (cancelNextEscape)
-                        {
-                            cancelNextEscape = false;
-                        }
-                    }
-
-                    word += text[i];
+                    word.Append(current);
                 }
             }
 
-            listOfWords.Add(word);
+            listOfWords.Add(word.ToString());
 
             if (stringSplitOptions == StringSplitOptions.RemoveEmptyEntries)
                 listOfWords = listOfWords.Where(s => !string.IsNullOrEmpty(s)).ToList();

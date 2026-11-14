@@ -1,6 +1,7 @@
 ﻿using NFSRaider.Enums;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace NFSRaider.Helpers
 {
@@ -13,6 +14,25 @@ namespace NFSRaider.Helpers
             { NumericBase.Octal, (8, 11, 22) },
             { NumericBase.Binary, (2, 32, 64) },
         };
+
+        public static bool TryParseOffset(string text, out long value)
+        {
+            text = text?.Trim() ?? string.Empty;
+
+            var parsed = text.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+                ? long.TryParse(text.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out value)
+                : long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value);
+
+            return parsed && value >= 0;
+        }
+
+        public static long ParseOffset(string text)
+        {
+            if (!TryParseOffset(text, out var value))
+                throw new FormatException($"Invalid offset: '{text}'. Use a positive decimal number or a hexadecimal number starting with 0x.");
+
+            return value;
+        }
 
         public static string ToBaseString(this ulong value, int numericBase)
         {
