@@ -34,6 +34,7 @@ namespace NFSRaider.Raider
         private bool CheckUserKeys { get; }
         private bool CheckMergedKeys { get; }
         private bool TryBruteForce { get; }
+        private bool UseSimd { get; }
         private KeysCache KeysCache { get; }
 
         private HashSet<ulong> Hashes { get; set; } = new HashSet<ulong>();
@@ -49,7 +50,7 @@ namespace NFSRaider.Raider
         public Unhash(
             IRaiderSender sender, HashFactory hashFactory, CaseFactory caseFactory, GenerateOption generateOption, Endianness endianness, string txtHashes, int numericBase,
             bool checkMainKeys, bool checkUserKeys, bool checkMergedKeys, bool tryBruteForce, string prefixes, string suffixes, string variations, string wordsBetweenVariations,
-            decimal minVariations, decimal maxVariations, decimal processorCount, KeysCache keysCache = null)
+            decimal minVariations, decimal maxVariations, decimal processorCount, bool useSimd, KeysCache keysCache = null)
         {
             Sender = sender;
             HashFactory = hashFactory;
@@ -73,6 +74,7 @@ namespace NFSRaider.Raider
             CheckUserKeys = checkUserKeys;
             CheckMergedKeys = checkMergedKeys;
             TryBruteForce = tryBruteForce;
+            UseSimd = useSimd;
             KeysCache = keysCache;
 
             InitializeVariatons(variations.SplitBy(ListSeparators, '\\'));
@@ -387,7 +389,7 @@ namespace NFSRaider.Raider
             {
                 var search = new BruteforceSearch(HashFactory, Hashes, Variation.GenerateOption == GenerateOption.WithRepetition, AddResult,
                     variationsModel.Variations.ToArray(), Prefixes.ToArray(), Suffixes.ToArray(),
-                    variationsModel.MinVariations, variationsModel.MaxVariations, WordsBetweenVariations.Count);
+                    variationsModel.MinVariations, variationsModel.MaxVariations, WordsBetweenVariations.Count, UseSimd);
 
                 for (int count = variationsModel.MinVariations; count <= variationsModel.MaxVariations; count++)
                 {

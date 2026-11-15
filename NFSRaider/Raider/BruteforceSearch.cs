@@ -14,6 +14,8 @@ namespace NFSRaider.Raider
         private const int TasksPerProcessor = 64;
         private const double InnerTargetsThreshold = 4.0 * (1L << 32);
         private const long InnerTargetsChunk = 1 << 24;
+        private const double HeadStepCost = 4;
+        private const double PlacementCost = 2;
 
         private HashFactory HashFactory { get; }
         private HashSet<ulong> Hashes { get; }
@@ -22,6 +24,7 @@ namespace NFSRaider.Raider
         private int MinCount { get; }
         private int MaxCount { get; }
         private int SeparatorsCount { get; }
+        private bool UseSimd { get; }
         private int InversionBudget { get; }
 
         private string[] Words { get; }
@@ -41,7 +44,7 @@ namespace NFSRaider.Raider
         private bool Prepared { get; set; }
 
         public BruteforceSearch(HashFactory hashFactory, HashSet<ulong> hashes, bool withRepetition, Action<ulong, string> onMatch, string[] words, string[] prefixes, string[] suffixes,
-            int minCount, int maxCount, int separatorsCount, int inversionBudget = DefaultInversionBudget)
+            int minCount, int maxCount, int separatorsCount, bool useSimd, int inversionBudget = DefaultInversionBudget)
         {
             HashFactory = hashFactory;
             Hashes = hashes;
@@ -50,6 +53,7 @@ namespace NFSRaider.Raider
             MinCount = minCount;
             MaxCount = maxCount;
             SeparatorsCount = separatorsCount;
+            UseSimd = useSimd;
             InversionBudget = inversionBudget;
             Words = words;
             WordsBytes = Encode(words);
@@ -123,7 +127,7 @@ namespace NFSRaider.Raider
                     RunInverted(count, tailDepth, separators[s], separatorsBytes[s], processorCount, cancellationToken);
                 }
             }
-            else
+            else if (!RunLanes(count, separators, separatorsBytes, processorCount, cancellationToken))
             {
                 RunSuffixes(count, separators, separatorsBytes, processorCount, cancellationToken);
             }
@@ -209,6 +213,166 @@ namespace NFSRaider.Raider
 
                     variationIndexes.Stop();
                 }
+            }
+        }
+
+        private bool RunLanes(int count, string[] separators, byte[][] separatorsBytes, int processorCount, CancellationToken cancellationToken)
+        {
+            if (!UseSimd || !LaneTable.IsSupported(SearchFactory))
+                return false;
+
+            var preferSuffixes = PreferSuffixesTable(count);
+
+            if (preferSuffixes && TryRunSuffixesTable(count, separators, separatorsBytes, processorCount, cancellationToken))
+                return true;
+
+            if (TryRunWordsTables(count, separators, separatorsBytes, processorCount, cancellationToken))
+                return true;
+
+            return !preferSuffixes && TryRunSuffixesTable(count, separators, separatorsBytes, processorCount, cancellationToken);
+        }
+
+        private bool PreferSuffixesTable(int count)
+        {
+            var lanes = LaneTable.GetLaneCount(SearchFactory);
+            var heads = Prefixes.Length * Math.Pow(Words.Length, count - 1);
+            var suffixesCost = heads * Words.Length * (HeadStepCost + Math.Ceiling((double)Suffixes.Length / lanes)) + PlacementCost * Suffixes.Length;
+            var wordsCost = heads * Suffixes.Length * (HeadStepCost + Math.Ceiling((double)Words.Length / lanes)) + PlacementCost * Suffixes.Length * Words.Length;
+
+            return suffixesCost <= wordsCost;
+        }
+
+        private bool TryRunSuffixesTable(int count, string[] separators, byte[][] separatorsBytes, int processorCount, CancellationToken cancellationToken)
+        {
+            if (!LaneTable.CanCreate(SearchFactory, SuffixesBytes.Select(suffix => suffix.Length)))
+                return false;
+
+            cancellationToken.ThrowIfCancellationRequested();
+            var table = LaneTable.Create(SearchFactory, SuffixesBytes);
+
+            for (int s = 0; s < separators.Length; s++)
+            {
+                RunLaneTable(count, separators[s], separatorsBytes[s], table, -1, processorCount, cancellationToken);
+            }
+
+            return true;
+        }
+
+        private bool TryRunWordsTables(int count, string[] separators, byte[][] separatorsBytes, int processorCount, CancellationToken cancellationToken)
+        {
+            var longestSuffix = MaxLength(SuffixesBytes);
+
+            if (!LaneTable.CanCreate(SearchFactory, WordsBytes.Select(word => word.Length + longestSuffix)))
+                return false;
+
+            for (int x = 0; x < Suffixes.Length; x++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var suffixBytes = SuffixesBytes[x];
+                var table = LaneTable.Create(SearchFactory, WordsBytes.Select(word => word.Concat(suffixBytes).ToArray()).ToArray());
+
+                for (int s = 0; s < separators.Length; s++)
+                {
+                    RunLaneTable(count - 1, separators[s], separatorsBytes[s], table, x, processorCount, cancellationToken);
+                }
+            }
+
+            return true;
+        }
+
+        private void RunLaneTable(int headCount, string separator, byte[] separatorBytes, LaneTable table, int suffix, int processorCount, CancellationToken cancellationToken)
+        {
+            var bufferLength = BufferLength(headCount, separatorBytes.Length, separatorBytes.Length);
+            var segment = new Segment(separatorBytes);
+            var depth = 0;
+            var headTasks = 1L;
+
+            while (depth < headCount && Prefixes.Length * headTasks < (long)processorCount * TasksPerProcessor)
+            {
+                headTasks *= Words.Length;
+                depth++;
+            }
+
+            Parallel.For(0L, Prefixes.Length * headTasks, Options(processorCount, cancellationToken),
+                () => new SearchState(new VariationIndexes(Words.Length, headCount, WithRepetition), bufferLength),
+                (task, _, state) =>
+                {
+                    SearchLanes((int)(task / headTasks), task % headTasks, depth, separator, segment, table, suffix, state, cancellationToken);
+                    return state;
+                },
+                _ => { });
+        }
+
+        private void SearchLanes(int prefix, long task, int depth, string separator, Segment segment, LaneTable table, int suffix, SearchState state, CancellationToken cancellationToken)
+        {
+            var variationIndexes = state.VariationIndexes;
+            var headCount = variationIndexes.Indexes.Length;
+            var separatorBeforeItem = suffix >= 0 && headCount > 0;
+            var buffer = state.Buffer;
+            var searchFilter = SearchFilter;
+            var searchHashes = SearchHashes;
+            var hits = state.Hits;
+            var stepsPerCheck = Math.Max(1, (CancellationCheckMask + 1) / Math.Max(1, table.Count));
+            var stepsUntilCheck = stepsPerCheck;
+
+            if (!variationIndexes.Start(task, depth))
+                return;
+
+            StartLevels(state, prefix);
+
+            do
+            {
+                if (--stepsUntilCheck == 0)
+                {
+                    stepsUntilCheck = stepsPerCheck;
+
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        variationIndexes.Stop();
+                        return;
+                    }
+                }
+
+                BuildLevels(state, segment);
+
+                var head = state.States[headCount];
+                var length = state.Offsets[headCount];
+
+                if (separatorBeforeItem)
+                {
+                    length = Write(buffer, length, segment.Bytes);
+                    SearchFactory.Absorb(ref head, new ReadOnlySpan<byte>(buffer, 0, length));
+                }
+
+                table.Search(head, new ReadOnlySpan<byte>(buffer, 0, length), searchFilter, searchHashes, hits);
+
+                if (hits.Count > 0)
+                {
+                    DeliverHits(prefix, separator, suffix, variationIndexes.Indexes, hits);
+                    hits.Clear();
+                }
+            }
+            while (variationIndexes.Advance(depth));
+
+            variationIndexes.Stop();
+        }
+
+        private void DeliverHits(int prefix, string separator, int suffix, int[] indexes, List<LaneHit> hits)
+        {
+            var head = Prefixes[prefix] + JoinWords(separator, indexes);
+
+            foreach (var hit in hits)
+            {
+                if (suffix < 0)
+                {
+                    Deliver(hit.Hash, head + Suffixes[hit.Item]);
+                    continue;
+                }
+
+                if (!WithRepetition && Array.IndexOf(indexes, hit.Item) >= 0)
+                    continue;
+
+                Deliver(hit.Hash, head + (indexes.Length > 0 ? separator : string.Empty) + Words[hit.Item] + Suffixes[suffix]);
             }
         }
 
@@ -505,6 +669,7 @@ namespace NFSRaider.Raider
             public byte[] Buffer { get; }
             public int[] Offsets { get; }
             public HashState[] States { get; }
+            public List<LaneHit> Hits { get; } = new List<LaneHit>();
             public int Iterations { get; set; }
 
             public SearchState(VariationIndexes variationIndexes, int bufferLength)

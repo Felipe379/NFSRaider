@@ -70,7 +70,7 @@ namespace NFSRaiderTests
 
                 var sender = new FakeRaiderSender();
                 var unhash = new Unhash(sender, HashFactory.GetHashType(HashType.Bin), CaseFactory.GetCaseType(CaseOptions.None), GenerateOption.WithRepetition, endianness, Convert.ToHexString(bytes), 16,
-                    false, false, false, true, "", "", "a,b", "", 2, 2, 1);
+                    false, false, false, true, "", "", "a,b", "", 2, 2, 1, false);
                 unhash.Raid(default);
 
                 Assert.Equal(new[] { hash }, fromFile.Select(r => r.Hash));

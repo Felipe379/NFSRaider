@@ -15,6 +15,7 @@
         public int? HashType { get; set; }
         public int? Endianess { get; set; }
         public bool? TryToBruteforce { get; set; }
+        public bool? UseSimd { get; set; }
         public bool? UseMainKeys { get; set; }
         public bool? UseUserKeys { get; set; }
         public bool? UseMergedKeys { get; set; }

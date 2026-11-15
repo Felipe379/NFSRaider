@@ -24,11 +24,13 @@ namespace NFSRaiderTests
             new object[] { GenerateOption.WithoutRepetition, "PREFIX_LONG_", "ENGINE_SOUND,TURBO,a,BB", "_", ",_SUFFIX", 1, 3 },
             new object[] { GenerateOption.WithRepetition, "ABCDEFGHIJK,ABCDEFGHIJKLMNOPQRSTUVW", "a,bb,ccc", "", ",XY", 1, 3 },
             new object[] { GenerateOption.WithRepetition, "", "é,ç,€,a", ",-", "", 1, 3 },
+            new object[] { GenerateOption.WithoutRepetition, "P_,", "a,bb,ccc", "_,", ",_A,_BB,_CCC,_DDDD,_E,_F,_G,_SUFFIX_LONGER_THAN_24_BYTES", 1, 3 },
         };
 
         public static IEnumerable<object[]> InstancesToFindAllBruteforceCandidates => Enum.GetValues(typeof(HashType))
             .Cast<HashType>()
-            .SelectMany(hashType => Scenarios.Select(scenario => new object[] { hashType }.Concat(scenario).ToArray()));
+            .SelectMany(hashType => (hashType is HashType.Vlt or HashType.Vlt64 ? new[] { false, true } : new[] { false })
+                .SelectMany(useSimd => Scenarios.Select(scenario => new object[] { hashType, useSimd }.Concat(scenario).ToArray())));
 
         public static IEnumerable<object[]> InstancesToGenerateSpecialVariations => new List<object[]>
         {
@@ -78,7 +80,7 @@ namespace NFSRaiderTests
 
         [Theory]
         [MemberData(nameof(InstancesToFindAllBruteforceCandidates))]
-        public void ShouldFindAllBruteforceCandidates(HashType hashType, GenerateOption generateOption, string prefixes, string words, string separators, string suffixes, int minVariations, int maxVariations)
+        public void ShouldFindAllBruteforceCandidates(HashType hashType, bool useSimd, GenerateOption generateOption, string prefixes, string words, string separators, string suffixes, int minVariations, int maxVariations)
         {
             var withRepetition = generateOption == GenerateOption.WithRepetition;
             var candidates = CandidateGenerator.Generate(prefixes.Split(','), words.Split(','), separators.Split(','), suffixes.Split(','), minVariations, maxVariations, withRepetition).ToList();
@@ -93,7 +95,6 @@ namespace NFSRaiderTests
             Assert.NotEmpty(nearMisses);
 
             var targets = candidates
-                .Where((_, index) => index % 7 == 0)
                 .Concat(nearMisses)
                 .Select(value => ReferenceHashes.Hash(hashType, value))
                 .Concat(invalidHashes)
@@ -107,7 +108,7 @@ namespace NFSRaiderTests
                 .ThenBy(c => c.Value, StringComparer.Ordinal)
                 .ToList();
 
-            var sender = Run(hashType, generateOption, Endianness.LittleEndian, prefixes, suffixes, words, separators, minVariations, maxVariations, FormatTargets(hashType, targets));
+            var sender = Run(hashType, generateOption, Endianness.LittleEndian, prefixes, suffixes, words, separators, minVariations, maxVariations, FormatTargets(hashType, targets), useSimd);
 
             var actual = sender.Results
                 .Select(r => (r.Hash, r.Value))
@@ -288,20 +289,20 @@ namespace NFSRaiderTests
             Assert.Contains(sender.Results, r => r.Value == "a");
         }
 
-        private static FakeRaiderSender Run(HashType hashType, GenerateOption generateOption, Endianness endianness, string prefixes, string suffixes, string variations, string separators, int minVariations, int maxVariations, string targets)
+        private static FakeRaiderSender Run(HashType hashType, GenerateOption generateOption, Endianness endianness, string prefixes, string suffixes, string variations, string separators, int minVariations, int maxVariations, string targets, bool useSimd = false)
         {
             var sender = new FakeRaiderSender();
-            var unhash = CreateUnhash(sender, HashFactory.GetHashType(hashType), generateOption, endianness, targets, prefixes, suffixes, variations, separators, minVariations, maxVariations);
+            var unhash = CreateUnhash(sender, HashFactory.GetHashType(hashType), generateOption, endianness, targets, prefixes, suffixes, variations, separators, minVariations, maxVariations, useSimd: useSimd);
 
             unhash.Raid(CancellationToken.None);
 
             return sender;
         }
 
-        private static Unhash CreateUnhash(FakeRaiderSender sender, HashFactory hashFactory, GenerateOption generateOption, Endianness endianness, string targets, string prefixes, string suffixes, string variations, string separators, int minVariations, int maxVariations, int processorCount = 0)
+        private static Unhash CreateUnhash(FakeRaiderSender sender, HashFactory hashFactory, GenerateOption generateOption, Endianness endianness, string targets, string prefixes, string suffixes, string variations, string separators, int minVariations, int maxVariations, int processorCount = 0, bool useSimd = false)
         {
             return new Unhash(sender, hashFactory, CaseFactory.GetCaseType(CaseOptions.None), generateOption, endianness, targets, 16,
-                false, false, false, true, prefixes, suffixes, variations, separators, minVariations, maxVariations, processorCount > 0 ? processorCount : Environment.ProcessorCount);
+                false, false, false, true, prefixes, suffixes, variations, separators, minVariations, maxVariations, processorCount > 0 ? processorCount : Environment.ProcessorCount, useSimd);
         }
 
         private static string FormatTargets(HashType hashType, IEnumerable<ulong> targets)

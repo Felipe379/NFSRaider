@@ -103,6 +103,8 @@
             MenuImportConfigurationToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             MenuExportConfigurationToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             MenuLoadUnresolvedHashesToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            MenuOptionsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            MenuUseSimdToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             GrpKeyFilesOptions = new System.Windows.Forms.GroupBox();
             GrpLoadOptions.SuspendLayout();
             TabLoadOptions.SuspendLayout();
@@ -881,7 +883,7 @@
             // 
             // MenuStripNFSRaider
             // 
-            MenuStripNFSRaider.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { MenuFileToolStripMenuItem });
+            MenuStripNFSRaider.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { MenuFileToolStripMenuItem, MenuOptionsToolStripMenuItem });
             MenuStripNFSRaider.Location = new System.Drawing.Point(0, 0);
             MenuStripNFSRaider.Name = "MenuStripNFSRaider";
             MenuStripNFSRaider.Size = new System.Drawing.Size(1031, 24);
@@ -944,7 +946,22 @@
             MenuLoadUnresolvedHashesToolStripMenuItem.Text = "Load unresolved hashes";
             MenuLoadUnresolvedHashesToolStripMenuItem.ToolTipText = "Load the hashes from the unresolved keys files into the text box";
             MenuLoadUnresolvedHashesToolStripMenuItem.Click += MenuLoadUnresolvedHashesToolStripMenuItem_Click;
-            // 
+            //
+            // MenuOptionsToolStripMenuItem
+            //
+            MenuOptionsToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { MenuUseSimdToolStripMenuItem });
+            MenuOptionsToolStripMenuItem.Name = "MenuOptionsToolStripMenuItem";
+            MenuOptionsToolStripMenuItem.Size = new System.Drawing.Size(61, 20);
+            MenuOptionsToolStripMenuItem.Text = "Options";
+            //
+            // MenuUseSimdToolStripMenuItem
+            //
+            MenuUseSimdToolStripMenuItem.CheckOnClick = true;
+            MenuUseSimdToolStripMenuItem.Name = "MenuUseSimdToolStripMenuItem";
+            MenuUseSimdToolStripMenuItem.Size = new System.Drawing.Size(200, 22);
+            MenuUseSimdToolStripMenuItem.Text = "Use SIMD (experimental)";
+            MenuUseSimdToolStripMenuItem.ToolTipText = "Bruteforce VLT and VLT64 hashes in parallel lanes using AVX2 instructions (ignored if the CPU doesn't support AVX2)";
+            //
             // GrpKeyFilesOptions
             // 
             GrpKeyFilesOptions.Controls.Add(BtnReloadKeyFiles);
@@ -1089,6 +1106,8 @@
         private System.Windows.Forms.ToolStripSeparator FileToolStripSeparator2;
         private System.Windows.Forms.CheckBox ChkUseMergedKeys;
         private System.Windows.Forms.ToolStripMenuItem MenuLoadUnresolvedHashesToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem MenuOptionsToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem MenuUseSimdToolStripMenuItem;
         private System.Windows.Forms.Label LblTextUnresolvedHashes;
         private System.Windows.Forms.Label LblUnresolvedHashes;
         private System.Windows.Forms.GroupBox GrpKeyFilesOptions;

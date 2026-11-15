@@ -262,7 +262,7 @@ namespace NFSRaider
 
                             var bruteForce = new Unhash(this, HashFactory, CaseFactory, GenerateOption, UnhashingEndianness, TxtLoadFromText.Text, Numeric.Bases[NumericBase].Base,
                                 ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, ChkTryToBruteforce.Checked,
-                                TxtPrefixes.Text, TxtSuffixes.Text, TxtVariations.Text, TxtWordsBetweenVariations.Text, NumMinVariations.Value, NumMaxVariations.Value, NumProcessorsCount.Value, ActiveKeysCache);
+                                TxtPrefixes.Text, TxtSuffixes.Text, TxtVariations.Text, TxtWordsBetweenVariations.Text, NumMinVariations.Value, NumMaxVariations.Value, NumProcessorsCount.Value, MenuUseSimdToolStripMenuItem.Checked, ActiveKeysCache);
                             _timer = new TimeElapsed(bruteForce.UpdateTimeElapsed, TimeSpan.FromSeconds(1));
 
                             _timer.Start();
@@ -1225,6 +1225,7 @@ namespace NFSRaider
             MenuImportConfigurationToolStripMenuItem.Enabled = true;
             MenuLoadResultsToolStripMenuItem.Enabled = true;
             MenuLoadUnresolvedHashesToolStripMenuItem.Enabled = true;
+            MenuUseSimdToolStripMenuItem.Enabled = true;
             BtnClear.Enabled = true;
             CreateMergedKeysFileToolStripMenuItem.Enabled = ChkUseMainKeys.Checked || ChkUseUserKeys.Checked;
             CboRaiderMode.Enabled = true;
@@ -1345,6 +1346,7 @@ namespace NFSRaider
             MenuImportConfigurationToolStripMenuItem.Enabled = false;
             MenuLoadResultsToolStripMenuItem.Enabled = false;
             MenuLoadUnresolvedHashesToolStripMenuItem.Enabled = false;
+            MenuUseSimdToolStripMenuItem.Enabled = false;
             BtnLoadFile.Enabled = false;
             TxtFileStartOffset.Enabled = false;
             TxtFileEndOffset.Enabled = false;
@@ -1406,6 +1408,7 @@ namespace NFSRaider
                         CboEndianness.SelectedIndex = GetValidIndex(CboEndianness, importedData.Endianess);
                         CboHashTypes.SelectedIndex = GetValidIndex(CboHashTypes, importedData.HashType);
                         ChkTryToBruteforce.Checked = importedData.TryToBruteforce ?? ChkTryToBruteforce.Checked;
+                        MenuUseSimdToolStripMenuItem.Checked = importedData.UseSimd ?? MenuUseSimdToolStripMenuItem.Checked;
                         _isImportingConfiguration = true;
 
                         try
@@ -1512,6 +1515,7 @@ namespace NFSRaider
                     Endianess = CboEndianness.SelectedIndex,
                     HashType = CboHashTypes.SelectedIndex,
                     TryToBruteforce = ChkTryToBruteforce.Checked,
+                    UseSimd = MenuUseSimdToolStripMenuItem.Checked,
                     UseMainKeys = ChkUseMainKeys.Checked,
                     UseUserKeys = ChkUseUserKeys.Checked,
                     UseMergedKeys = ChkUseMergedKeys.Checked,

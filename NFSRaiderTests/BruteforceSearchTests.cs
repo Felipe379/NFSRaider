@@ -53,7 +53,7 @@ namespace NFSRaiderTests
 
             var results = new ConcurrentBag<(ulong Hash, string Value)>();
             var search = new BruteforceSearch(HashFactory.GetHashType(HashType.Bin), targets, withRepetition, (hash, value) => results.Add((hash, value)),
-                words.Split(','), prefixes.Split(','), suffixes.Split(','), minVariations, maxVariations, separatorsList.Length, budget);
+                words.Split(','), prefixes.Split(','), suffixes.Split(','), minVariations, maxVariations, separatorsList.Length, false, budget);
 
             for (int count = minVariations; count <= maxVariations; count++)
             {
@@ -66,12 +66,13 @@ namespace NFSRaiderTests
         }
 
         [Theory]
-        [InlineData(HashType.VltBin)]
-        [InlineData(HashType.VltVlt)]
-        public void ShouldFindOnlyOuterTargetsWhenSearchingInnerTargets(HashType hashType)
+        [InlineData(HashType.VltBin, ",_LOD")]
+        [InlineData(HashType.VltVlt, ",_LOD")]
+        [InlineData(HashType.VltVlt, ",_A,_BB,_CCC,_DDDD,_E,_F,_G,_LOD")]
+        public void ShouldFindOnlyOuterTargetsWhenSearchingInnerTargets(HashType hashType, string suffixes)
         {
             var innerHashType = hashType == HashType.VltBin ? HashType.Bin : HashType.Vlt;
-            var candidates = CandidateGenerator.Generate(new[] { "CAR_", "" }, new[] { "a", "bb", "c" }, new[] { "_" }, new[] { "", "_LOD" }, 1, 3, true).Distinct().ToList();
+            var candidates = CandidateGenerator.Generate(new[] { "CAR_", "" }, new[] { "a", "bb", "c" }, new[] { "_" }, suffixes.Split(','), 1, 3, true).Distinct().ToList();
             var found = candidates.Where((_, index) => index % 5 == 0).ToList();
             var innerOnly = candidates.Where((_, index) => index % 5 == 1).ToList();
             var targets = found.Select(value => ReferenceHashes.Hash(hashType, value)).ToHashSet();
@@ -80,7 +81,7 @@ namespace NFSRaiderTests
 
             var results = new ConcurrentBag<(ulong Hash, string Value)>();
             var search = new BruteforceSearch(HashFactory.GetHashType(hashType), targets, true, (hash, value) => results.Add((hash, value)),
-                new[] { "a", "bb", "c" }, new[] { "CAR_", "" }, new[] { "", "_LOD" }, 1, 3, 1);
+                new[] { "a", "bb", "c" }, new[] { "CAR_", "" }, suffixes.Split(','), 1, 3, 1, true);
             search.UseInnerTargets(innerTargets);
 
             for (int count = 1; count <= 3; count++)
@@ -90,6 +91,49 @@ namespace NFSRaiderTests
 
             Assert.Equal(expected, results.Select(r => r.Value).Distinct().OrderBy(c => c, StringComparer.Ordinal));
             Assert.All(results, r => Assert.Equal(ReferenceHashes.Hash(hashType, r.Value), r.Hash));
+        }
+
+        [Theory]
+        [InlineData(HashType.Vlt)]
+        [InlineData(HashType.Vlt64)]
+        public void ShouldStopSearchingWhenCancelled(HashType hashType)
+        {
+            var hashFactory = HashFactory.GetHashType(hashType);
+            var words = Enumerable.Range(0, 5000).Select(i => "w" + i).ToArray();
+            var first = string.Join("_", words[0], words[0], words[0]);
+            var last = string.Join("_", words[^1], words[^1], words[^1]);
+            var targets = new HashSet<ulong> { hashFactory.Hash(first), hashFactory.Hash(last) };
+            using var cancellationTokenSource = new CancellationTokenSource();
+            var results = new ConcurrentBag<string>();
+            var search = new BruteforceSearch(hashFactory, targets, true, (_, value) =>
+            {
+                results.Add(value);
+                cancellationTokenSource.Cancel();
+            }, words, new[] { "" }, new[] { "" }, 3, 3, 1, true);
+
+            var exception = Record.Exception(() => search.Run(3, new[] { "_" }, 2, cancellationTokenSource.Token));
+
+            Assert.True(exception is null or OperationCanceledException);
+            Assert.Contains(first, results);
+            Assert.DoesNotContain(last, results);
+        }
+
+        [Theory]
+        [InlineData(HashType.Vlt, 300_000)]
+        [InlineData(HashType.Vlt64, 150_000)]
+        public void ShouldFindCandidatesWhenLaneTableExceedsMemoryBudget(HashType hashType, int wordsCount)
+        {
+            var hashFactory = HashFactory.GetHashType(hashType);
+            var words = Enumerable.Range(0, wordsCount).Select(i => "word" + i).ToArray();
+            var expected = new[] { words[0], words[wordsCount / 2], words[^1] };
+            var results = new ConcurrentBag<string>();
+            var search = new BruteforceSearch(hashFactory, expected.Select(hashFactory.Hash).ToHashSet(), true, (_, value) => results.Add(value),
+                words, new[] { "" }, new[] { "" }, 1, 1, 1, true);
+
+            search.Run(1, new[] { "" }, 2, CancellationToken.None);
+
+            Assert.False(LaneTable.CanCreate(hashFactory, words.Select(word => word.Length)));
+            Assert.Equal(expected.OrderBy(c => c, StringComparer.Ordinal), results.OrderBy(c => c, StringComparer.Ordinal));
         }
 
         [Fact]

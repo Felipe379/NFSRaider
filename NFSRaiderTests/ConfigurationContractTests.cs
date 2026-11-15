@@ -53,7 +53,7 @@ namespace NFSRaiderTests
             {
                 "Prefixes", "Suffixes", "WordsBetweenVariations", "Variations", "LoadedFromText", "MinVariations",
                 "MaxVariations", "ProcessorsCount", "WithRepetition", "NumericBase", "HashType", "Endianess",
-                "TryToBruteforce", "UseMainKeys", "UseUserKeys", "UseMergedKeys", "KeepKeyFilesLoaded", "ForceHashListCase", "LoadOptionsTab", "RaiderMode", "FilePath",
+                "TryToBruteforce", "UseSimd", "UseMainKeys", "UseUserKeys", "UseMergedKeys", "KeepKeyFilesLoaded", "ForceHashListCase", "LoadOptionsTab", "RaiderMode", "FilePath",
                 "FileStartOffset", "FileEndOffset", "FileReadHashes", "FileSkipHashes",
             };
 
