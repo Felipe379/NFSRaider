@@ -44,8 +44,8 @@ namespace NFSRaider
             CboRaiderMode.SelectedIndex = (int)RaiderMode.Unhasher;
             CboNumericBase.SelectedIndex = (int)NumericBase.Hexadecimal;
             LblTimeElapsed.Text = string.Empty;
-            NumericProcessorsCount.Maximum = Environment.ProcessorCount;
-            NumericProcessorsCount.Value = Math.Max(1, Environment.ProcessorCount / 2);
+            NumProcessorsCount.Maximum = Environment.ProcessorCount;
+            NumProcessorsCount.Value = Math.Max(1, Environment.ProcessorCount / 2);
 
 #if DEBUG
             Text += " - Debug";
@@ -76,6 +76,7 @@ namespace NFSRaider
         private bool SeparateUnmatching { get; set; }
         private bool IgnoreUnmatching { get; set; }
         private bool IgnoreRepeatedStrings { get; set; }
+        private bool ShowUniqueCollidingStrings { get; set; }
         private KeysCache KeysCache { get; } = new KeysCache();
         private ResultsList ResultsList { get; } = new ResultsList();
         private KeysCache ActiveKeysCache => ChkKeepKeyFilesLoaded.Checked ? KeysCache : null;
@@ -189,7 +190,7 @@ namespace NFSRaider
 
                         if (RaiderMode == RaiderMode.Unhasher)
                         {
-                            var buildKeys = new BuildKeys(HashFactory, CaseFactory, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, NumericProcessorsCount.Value, ActiveKeysCache);
+                            var buildKeys = new BuildKeys(HashFactory, CaseFactory, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, NumProcessorsCount.Value, ActiveKeysCache);
                             fileUnhash = new FileUnhash(this, HashFactory, FilePath, UnhashingEndianness, buildKeys,
                                 TxtFileStartOffset.Text, TxtFileEndOffset.Text, TxtFileReadHashes.Text, TxtFileSkipHashes.Text);
                         }
@@ -248,7 +249,7 @@ namespace NFSRaider
                             message += $"- You must include hashes on the list.{Environment.NewLine}";
                         if (ChkTryToBruteforce.Checked)
                         {
-                            if (Convert.ToInt32(NumericMinVariations.Text) > Convert.ToInt32(NumericMaxVariations.Text))
+                            if (Convert.ToInt32(NumMinVariations.Text) > Convert.ToInt32(NumMaxVariations.Text))
                                 message += $"- Minimum amount of variations cannot be bigger than the maximum amount of variations.{Environment.NewLine}";
                             if (string.IsNullOrWhiteSpace(TxtPrefixes.Text) && string.IsNullOrWhiteSpace(TxtVariations.Text) && string.IsNullOrWhiteSpace(TxtSuffixes.Text))
                                 message += $"- You must fill at least one of those: Prefixes, Variations or Suffixes.";
@@ -261,7 +262,7 @@ namespace NFSRaider
 
                             var bruteForce = new Unhash(this, HashFactory, CaseFactory, GenerateOption, UnhashingEndianness, TxtLoadFromText.Text, Numeric.Bases[NumericBase].Base,
                                 ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, ChkTryToBruteforce.Checked,
-                                TxtPrefixes.Text, TxtSuffixes.Text, TxtVariations.Text, TxtWordsBetweenVariations.Text, NumericMinVariations.Value, NumericMaxVariations.Value, NumericProcessorsCount.Value, ActiveKeysCache);
+                                TxtPrefixes.Text, TxtSuffixes.Text, TxtVariations.Text, TxtWordsBetweenVariations.Text, NumMinVariations.Value, NumMaxVariations.Value, NumProcessorsCount.Value, ActiveKeysCache);
                             _timer = new TimeElapsed(bruteForce.UpdateTimeElapsed, TimeSpan.FromSeconds(1));
 
                             _timer.Start();
@@ -342,7 +343,7 @@ namespace NFSRaider
             if (ResultsList.IsSortPending)
                 ApplyListSort();
 
-            GC.Collect();
+            ReleaseMemory();
 
             if (task?.IsFaulted == true)
                 ShowException(task.Exception.GetBaseException());
@@ -363,6 +364,18 @@ namespace NFSRaider
             LblTotalHashes.Text = "0";
             LblCollidingStrings.Text = "0";
             ResultsSource = new List<RaiderResult>();
+            ReleaseMemory();
+        }
+
+        private static void ReleaseMemory()
+        {
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);
+        }
+
+        private void ChangedListOptions()
+        {
+            ChangedResultsSource();
+            GC.Collect();
         }
 
         private void ChangedResultsSource()
@@ -417,6 +430,7 @@ namespace NFSRaider
                 SortColumn = SortColumn,
                 SortDescending = SortDescending,
                 IgnoreRepeatedStrings = IgnoreRepeatedStrings,
+                ShowUniqueCollidingStrings = ShowUniqueCollidingStrings,
                 GroupByHashes = GroupByHashes,
                 SeparateUnmatching = GroupByHashes && SeparateUnmatching,
                 IgnoreUnmatching = GroupByHashes && IgnoreUnmatching,
@@ -575,7 +589,7 @@ namespace NFSRaider
             }
             else
             {
-                ChangedResultsSource();
+                ChangedListOptions();
             }
         }
 
@@ -675,6 +689,8 @@ namespace NFSRaider
                 IgnoreUnmatching, GroupByHashes, () => IgnoreUnmatching = !IgnoreUnmatching);
             AddListOptionItem(items, "Ignore repeated strings", "Show each string only once, even if it appears more than once in the list",
                 IgnoreRepeatedStrings, true, () => IgnoreRepeatedStrings = !IgnoreRepeatedStrings);
+            AddListOptionItem(items, "Show unique colliding strings", "Show only the known strings of hashes that have two or more different known strings of the same type, each string once per hash",
+                ShowUniqueCollidingStrings, true, () => ShowUniqueCollidingStrings = !ShowUniqueCollidingStrings);
 
             if (VisibleColumns.Contains(ResultsColumn.Hash))
                 AddHashFormatItems(items);
@@ -686,7 +702,7 @@ namespace NFSRaider
             item.Click += (_, __) =>
             {
                 toggle();
-                ChangedResultsSource();
+                ChangedListOptions();
             };
             items.Add(item);
         }
@@ -721,7 +737,7 @@ namespace NFSRaider
         private void HashFormatChanged()
         {
             DisplayedColumns.Clear();
-            ChangedResultsSource();
+            ChangedListOptions();
         }
 
         private void AddCopyItems(ContextMenuStrip menu, bool hasGroupHeader)
@@ -779,9 +795,6 @@ namespace NFSRaider
                     return;
             }
 
-            var lines = rows == null ? ResultsList.GetLines(columns) : ResultsList.GetLines(rows, columns);
-            lines.Insert(0, ResultsFile.Header(columns));
-
             using var saveFileDialog = new SaveFileDialog();
             saveFileDialog.Filter = "Text Files (*.txt)|*.txt";
             saveFileDialog.DefaultExt = "txt";
@@ -790,9 +803,20 @@ namespace NFSRaider
             if (saveFileDialog.ShowDialog() != DialogResult.OK)
                 return;
 
-            File.WriteAllLines(saveFileDialog.FileName, lines, new UTF8Encoding(true));
+            var savedLines = 0;
 
-            if (MessageBox.Show($"{lines.Count - 1} results saved to file:{Environment.NewLine}{Path.GetFileName(saveFileDialog.FileName)}{Environment.NewLine}Do you want to open it?",
+            using (var writer = new StreamWriter(saveFileDialog.FileName, false, new UTF8Encoding(true)))
+            {
+                writer.WriteLine(ResultsFile.Header(columns));
+
+                foreach (var line in ResultsList.EnumerateLines(rows ?? Enumerable.Range(0, ResultsList.Rows.Count), columns))
+                {
+                    writer.WriteLine(line);
+                    savedLines++;
+                }
+            }
+
+            if (MessageBox.Show($"{savedLines} results saved to file:{Environment.NewLine}{Path.GetFileName(saveFileDialog.FileName)}{Environment.NewLine}Do you want to open it?",
                 "Success", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
             {
                 Process.Start(new ProcessStartInfo
@@ -828,7 +852,7 @@ namespace NFSRaider
                 {
                     SortColumn = null;
                     SortDescending = false;
-                    ChangedResultsSource();
+                    ChangedListOptions();
                     return;
                 }
             }
@@ -873,9 +897,9 @@ namespace NFSRaider
                 if (KeysCache.IsLoaded && KeysCache.UseMergedKeysFile)
                     ReleaseKeysCache();
 
-                var getAllKeys = new BuildKeys(HashFactory, CaseFactory, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, NumericProcessorsCount.Value);
+                var getAllKeys = new BuildKeys(HashFactory, CaseFactory, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, NumProcessorsCount.Value);
                 var keysFileCreated = getAllKeys.WriteKeysToFile();
-                GC.Collect();
+                ReleaseMemory();
 
                 if (keysFileCreated)
                     MessageBox.Show("Keys file created!", "Success!", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -906,23 +930,23 @@ namespace NFSRaider
                 TxtFileSkipHashes.Text = "0";
         }
 
-        private void NumericMinVariations_Leave(object sender, EventArgs e)
+        private void NumMinVariations_Leave(object sender, EventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(NumericMinVariations.Text))
-                NumericMinVariations.Text = "0";
+            if (string.IsNullOrWhiteSpace(NumMinVariations.Text))
+                NumMinVariations.Text = "0";
         }
 
-        private void NumericMaxVariations_Leave(object sender, EventArgs e)
+        private void NumMaxVariations_Leave(object sender, EventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(NumericMaxVariations.Text))
-                NumericMaxVariations.Text = "1";
+            if (string.IsNullOrWhiteSpace(NumMaxVariations.Text))
+                NumMaxVariations.Text = "1";
         }
 
 
-        private void NumericProcessorsCount_Leave(object sender, EventArgs e)
+        private void NumProcessorsCount_Leave(object sender, EventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(NumericProcessorsCount.Text))
-                NumericProcessorsCount.Text = "1";
+            if (string.IsNullOrWhiteSpace(NumProcessorsCount.Text))
+                NumProcessorsCount.Text = "1";
         }
 
         private void ChkBruteforceWithRepetition_CheckedChanged(object sender, EventArgs e)
@@ -1027,7 +1051,7 @@ namespace NFSRaider
         {
             KeysCache.Clear();
             BtnReloadKeyFiles.Enabled = false;
-            GC.Collect();
+            ReleaseMemory();
         }
 
         private void KeyListChanged()
@@ -1213,9 +1237,9 @@ namespace NFSRaider
                 TxtPrefixes.Enabled = false;
                 TxtVariations.Enabled = false;
                 TxtSuffixes.Enabled = false;
-                NumericMinVariations.Enabled = false;
-                NumericMaxVariations.Enabled = false;
-                NumericProcessorsCount.Enabled = false;
+                NumMinVariations.Enabled = false;
+                NumMaxVariations.Enabled = false;
+                NumProcessorsCount.Enabled = false;
                 TxtWordsBetweenVariations.Enabled = false;
                 ChkTryToBruteforce.Enabled = false;
                 ChkBruteforceWithRepetition.Enabled = false;
@@ -1261,9 +1285,9 @@ namespace NFSRaider
                 TxtPrefixes.Enabled = false;
                 TxtVariations.Enabled = false;
                 TxtSuffixes.Enabled = false;
-                NumericMinVariations.Enabled = false;
-                NumericMaxVariations.Enabled = false;
-                NumericProcessorsCount.Enabled = false;
+                NumMinVariations.Enabled = false;
+                NumMaxVariations.Enabled = false;
+                NumProcessorsCount.Enabled = false;
                 TxtWordsBetweenVariations.Enabled = false;
                 ChkBruteforceWithRepetition.Enabled = false;
 
@@ -1306,9 +1330,9 @@ namespace NFSRaider
             TxtPrefixes.Enabled = ChkTryToBruteforce.Checked;
             TxtVariations.Enabled = ChkTryToBruteforce.Checked;
             TxtSuffixes.Enabled = ChkTryToBruteforce.Checked;
-            NumericMinVariations.Enabled = ChkTryToBruteforce.Checked;
-            NumericMaxVariations.Enabled = ChkTryToBruteforce.Checked;
-            NumericProcessorsCount.Enabled = ChkTryToBruteforce.Checked;
+            NumMinVariations.Enabled = ChkTryToBruteforce.Checked;
+            NumMaxVariations.Enabled = ChkTryToBruteforce.Checked;
+            NumProcessorsCount.Enabled = ChkTryToBruteforce.Checked;
             TxtWordsBetweenVariations.Enabled = ChkTryToBruteforce.Checked;
             ChkBruteforceWithRepetition.Enabled = ChkTryToBruteforce.Checked;
 
@@ -1331,9 +1355,9 @@ namespace NFSRaider
             TxtPrefixes.Enabled = false;
             TxtVariations.Enabled = false;
             TxtSuffixes.Enabled = false;
-            NumericMinVariations.Enabled = false;
-            NumericMaxVariations.Enabled = false;
-            NumericProcessorsCount.Enabled = false;
+            NumMinVariations.Enabled = false;
+            NumMaxVariations.Enabled = false;
+            NumProcessorsCount.Enabled = false;
             TxtWordsBetweenVariations.Enabled = false;
             CreateMergedKeysFileToolStripMenuItem.Enabled = false;
             ChkUseMainKeys.Enabled = false;
@@ -1374,9 +1398,9 @@ namespace NFSRaider
                             "Import configuration", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK)
                             return;
 
-                        NumericMinVariations.Value = GetValidValue(NumericMinVariations, importedData.MinVariations);
-                        NumericMaxVariations.Value = GetValidValue(NumericMaxVariations, importedData.MaxVariations);
-                        NumericProcessorsCount.Value = GetValidValue(NumericProcessorsCount, importedData.ProcessorsCount);
+                        NumMinVariations.Value = GetValidValue(NumMinVariations, importedData.MinVariations);
+                        NumMaxVariations.Value = GetValidValue(NumMaxVariations, importedData.MaxVariations);
+                        NumProcessorsCount.Value = GetValidValue(NumProcessorsCount, importedData.ProcessorsCount);
                         CboNumericBase.SelectedIndex = GetValidIndex(CboNumericBase, importedData.NumericBase);
                         ChkBruteforceWithRepetition.Checked = importedData.WithRepetition ?? ChkBruteforceWithRepetition.Checked;
                         CboEndianness.SelectedIndex = GetValidIndex(CboEndianness, importedData.Endianess);
@@ -1480,9 +1504,9 @@ namespace NFSRaider
                     WordsBetweenVariations = TxtWordsBetweenVariations.Text,
                     Variations = TxtVariations.Text,
                     LoadedFromText = TxtLoadFromText.Text,
-                    MinVariations = NumericMinVariations.Value,
-                    MaxVariations = NumericMaxVariations.Value,
-                    ProcessorsCount = NumericProcessorsCount.Value,
+                    MinVariations = NumMinVariations.Value,
+                    MaxVariations = NumMaxVariations.Value,
+                    ProcessorsCount = NumProcessorsCount.Value,
                     NumericBase = CboNumericBase.SelectedIndex,
                     WithRepetition = ChkBruteforceWithRepetition.Checked,
                     Endianess = CboEndianness.SelectedIndex,
@@ -1538,7 +1562,7 @@ namespace NFSRaider
             var defaultNumericBaseValues = Numeric.Bases[defaultNumericBase];
             var leadingZeroes = HashFactory.IsHash64 ? defaultNumericBaseValues.L64 : defaultNumericBaseValues.L32;
 
-            var buildKeys = new BuildKeys(HashFactory, CaseFactory, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, NumericProcessorsCount.Value, ActiveKeysCache);
+            var buildKeys = new BuildKeys(HashFactory, CaseFactory, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, NumProcessorsCount.Value, ActiveKeysCache);
             var unresolvedKeys = buildKeys.GetUnresolvedKeys()
                 .Where(k => k.Status == HashStatus.Unresolved && !defaultValues.Contains(k.Hash))
                 .Select(k => defaultNumericBase.GetEnumMemberValue() + k.Hash.ToBaseString(defaultNumericBaseValues.Base).PadLeft(leadingZeroes, '0'))
@@ -1575,6 +1599,7 @@ namespace NFSRaider
 
             ResultsSource.AddRange(results);
             AddedToResultsSource(results);
+            ReleaseMemory();
 
             var message = $"{summary.Results} results loaded from {summary.Lines} lines in {fileDialog.FileNames.Length} file(s).";
 

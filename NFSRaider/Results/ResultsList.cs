@@ -15,6 +15,7 @@ namespace NFSRaider.Results
         private const string ChildIndent = "    ";
 
         private static readonly ConcurrentDictionary<int, string> StatusesTexts = new ConcurrentDictionary<int, string>();
+        private static readonly HashType[] HashTypes = Enum.GetValues<HashType>();
 
         private readonly HashSet<(ulong Hash, bool IsHash64, bool IsUnmatching)> _expanded = new HashSet<(ulong Hash, bool IsHash64, bool IsUnmatching)>();
         private readonly Dictionary<(ulong Hash, bool IsHash64), HashGroups> _hashGroups = new Dictionary<(ulong Hash, bool IsHash64), HashGroups>();
@@ -124,7 +125,7 @@ namespace NFSRaider.Results
             switch (column)
             {
                 case ResultsColumn.Hash:
-                    return HashText(group);
+                    return group.HashText ??= HashText(group);
                 case ResultsColumn.Type:
                     return current.IsHeader ? group.Types.GetDisplayNames() : group.Children[current.Child].HashType.GetDisplayNames();
                 case ResultsColumn.Status:
@@ -228,23 +229,24 @@ namespace NFSRaider.Results
 
         public List<string> GetLines(IReadOnlyList<ResultsColumn> columns)
         {
-            return GetLines(Enumerable.Range(0, Rows.Count), columns);
+            return EnumerateLines(Enumerable.Range(0, Rows.Count), columns).ToList();
         }
 
         public List<string> GetLines(IEnumerable<int> rows, IReadOnlyList<ResultsColumn> columns)
         {
-            var lines = new List<string>();
+            return EnumerateLines(rows, columns).ToList();
+        }
 
+        public IEnumerable<string> EnumerateLines(IEnumerable<int> rows, IReadOnlyList<ResultsColumn> columns)
+        {
             foreach (var row in rows.OrderBy(c => c))
             {
                 var current = Rows[row];
                 var group = current.Group;
 
                 foreach (var item in RowItems(current))
-                    lines.Add(string.Join(ResultsFile.Separator, columns.Select(c => LineField(group, item, c))));
+                    yield return string.Join(ResultsFile.Separator, columns.Select(c => LineField(group, item, c)));
             }
-
-            return lines;
         }
 
         public List<string> GetHashes(IEnumerable<int> rows)
@@ -364,6 +366,9 @@ namespace NFSRaider.Results
             if (_options.IgnoreRepeatedStrings && item.Status == HashStatus.Known && !_keptValues.TryAdd(item.Value, item.Hash))
                 return;
 
+            if (_options.ShowUniqueCollidingStrings && item.Status == HashStatus.Known && IsKnownValue(item))
+                return;
+
             if (!_options.GroupByHashes)
             {
                 var group = NewGroup((item.Hash, item.IsHash64), ResultsGroupKind.Normal);
@@ -465,7 +470,7 @@ namespace NFSRaider.Results
             _rowsDirty = true;
             SetHashStatus(key, HashStatus.Unknown, true);
 
-            foreach (var hashType in Enum.GetValues<HashType>())
+            foreach (var hashType in HashTypes)
             {
                 if ((hashType == HashType.Vlt64) == key.IsHash64 && _knownValues.Remove((key.Hash, hashType), out var known) && known.Values != null)
                     CollidingStrings -= known.Values.Count;
@@ -601,11 +606,35 @@ namespace NFSRaider.Results
 
                 _knownValues[key] = (known.First, new HashSet<string> { known.First, item.Value });
                 CollidingStrings += 2;
+
+                if (_options.ShowUniqueCollidingStrings)
+                    _rowsDirty = true;
             }
             else if (known.Values.Add(item.Value))
             {
                 CollidingStrings++;
             }
+        }
+
+        private bool IsKnownValue(RaiderResult item)
+        {
+            return _knownValues.TryGetValue((item.Hash, item.HashType), out var known) && (known.Values?.Contains(item.Value) ?? known.First == item.Value);
+        }
+
+        private bool IsHidden(ResultsGroup group)
+        {
+            return group.IsEmpty || (_options.ShowUniqueCollidingStrings && !Collides(group));
+        }
+
+        private bool Collides(ResultsGroup group)
+        {
+            foreach (var hashType in HashTypes)
+            {
+                if ((group.Types & hashType) != 0 && _knownValues.TryGetValue((group.Hash, hashType), out var known) && known.Values != null)
+                    return true;
+            }
+
+            return false;
         }
 
         private static ResultsGroup NewGroup((ulong Hash, bool IsHash64) key, ResultsGroupKind kind)
@@ -662,7 +691,7 @@ namespace NFSRaider.Results
             {
                 var group = Groups[_rowGroups];
 
-                if (group.IsEmpty)
+                if (IsHidden(group))
                     continue;
 
                 group.Number = ++_groupNumber;
@@ -684,7 +713,7 @@ namespace NFSRaider.Results
 
             foreach (var group in Groups)
             {
-                if (group.IsEmpty)
+                if (IsHidden(group))
                     continue;
 
                 entries.Add(new ResultsRow(group, -1));
@@ -739,13 +768,11 @@ namespace NFSRaider.Results
 
         private string HashText(ResultsGroup group)
         {
-            if (group.HashText == null)
-            {
-                var numericBase = Numeric.Bases[_options.NumericBase];
-                group.HashText = _options.NumericBase.GetEnumMemberValue() + group.Hash.ToBaseString(numericBase.Base).PadLeft(group.IsHash64 ? numericBase.L64 : numericBase.L32, '0');
-            }
+            if (group.HashText != null)
+                return group.HashText;
 
-            return group.HashText;
+            var numericBase = Numeric.Bases[_options.NumericBase];
+            return _options.NumericBase.GetEnumMemberValue() + group.Hash.ToBaseString(numericBase.Base).PadLeft(group.IsHash64 ? numericBase.L64 : numericBase.L32, '0');
         }
 
         private static string StatusesText(int mask)

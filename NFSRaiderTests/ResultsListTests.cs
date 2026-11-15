@@ -25,13 +25,19 @@ namespace NFSRaiderTests
         };
 
         public static IEnumerable<object[]> InstancesToAppendLikeAFullBuild => new[] { ((ResultsColumn?)null, false), (ResultsColumn.Hash, false), (ResultsColumn.Hash, true), (ResultsColumn.String, false), (ResultsColumn.String, true), (ResultsColumn.Status, false) }
-            .SelectMany(sort => new[] { false, true }
-                .SelectMany(ignoreRepeatedStrings => new[] { (false, false, false), (true, false, false), (true, true, false), (true, false, true), (true, true, true) }
-                    .Select(grouping => new object[] { sort.Item1, sort.Item2, ignoreRepeatedStrings, grouping.Item1, grouping.Item2, grouping.Item3 })));
+            .SelectMany(sort => new[] { (false, false), (true, false), (false, true), (true, true) }
+                .SelectMany(strings => new[] { (false, false, false), (true, false, false), (true, true, false), (true, false, true), (true, true, true) }
+                    .Select(grouping => new object[] { sort.Item1, sort.Item2, strings.Item1, strings.Item2, grouping.Item1, grouping.Item2, grouping.Item3 })));
+
+        public static IEnumerable<object[]> InstancesToShowUniqueCollidingStrings => new List<object[]>
+        {
+            new object[] { false, new[] { "0x00000001 - A", "0x00000004 - F", "0x00000001 - B", "0x00000004 - H" } },
+            new object[] { true, new[] { "0x00000001 - A / B", "0x00000004 - F / G / H" } },
+        };
 
         [Theory]
         [MemberData(nameof(InstancesToAppendLikeAFullBuild))]
-        public void ShouldAppendLikeAFullBuild(ResultsColumn? sortColumn, bool sortDescending, bool ignoreRepeatedStrings, bool groupByHashes, bool separateUnmatching, bool ignoreUnmatching)
+        public void ShouldAppendLikeAFullBuild(ResultsColumn? sortColumn, bool sortDescending, bool ignoreRepeatedStrings, bool showUniqueCollidingStrings, bool groupByHashes, bool separateUnmatching, bool ignoreUnmatching)
         {
             var results = new List<RaiderResult>
             {
@@ -47,8 +53,9 @@ namespace NFSRaiderTests
                 Unresolved(3, "TRN", "TRN"),
                 Known(5, "XW_A"),
                 Known(0, "E"),
+                Known(1, "B"),
             };
-            var options = new ResultsListOptions { SortColumn = sortColumn, SortDescending = sortDescending, IgnoreRepeatedStrings = ignoreRepeatedStrings, GroupByHashes = groupByHashes, SeparateUnmatching = separateUnmatching, IgnoreUnmatching = ignoreUnmatching };
+            var options = new ResultsListOptions { SortColumn = sortColumn, SortDescending = sortDescending, IgnoreRepeatedStrings = ignoreRepeatedStrings, ShowUniqueCollidingStrings = showUniqueCollidingStrings, GroupByHashes = groupByHashes, SeparateUnmatching = separateUnmatching, IgnoreUnmatching = ignoreUnmatching };
             var expected = new ResultsList();
             expected.Build(results, options);
 
@@ -189,6 +196,19 @@ namespace NFSRaiderTests
                 new ResultsListOptions { GroupByHashes = groupByHashes, IgnoreUnmatching = ignoreUnmatching });
 
             Assert.Equal(expected, resultsList.CollidingStrings);
+        }
+
+        [Theory]
+        [MemberData(nameof(InstancesToShowUniqueCollidingStrings))]
+        public void ShouldShowOnlyTheUniqueStringsOfHashesAndTypesThatCollide(bool groupByHashes, string[] expected)
+        {
+            var resultsList = new ResultsList();
+
+            resultsList.Build(new[] { Known(1, "A"), Known(1, "A"), Known(2, "C"), Known(3, "D"), Known(3, "E", HashType.Vlt), Known(4, "F"), Known(4, "G", HashType.Vlt), Unresolved(5, "HASH_UNRESOLVED", null), Known(1, "B"), Known(4, "H") },
+                new ResultsListOptions { GroupByHashes = groupByHashes, ShowUniqueCollidingStrings = true });
+
+            Assert.Equal(expected, Joined(resultsList));
+            Assert.Equal(4, resultsList.CollidingStrings);
         }
 
         [Theory]

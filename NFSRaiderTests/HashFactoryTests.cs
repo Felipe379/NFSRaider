@@ -79,6 +79,24 @@ namespace NFSRaiderTests
         }
 
         [Theory]
+        [InlineData(HashType.Bin, "BIN")]
+        [InlineData(HashType.Vlt, "VLT")]
+        [InlineData(HashType.Vlt64, "VLT64")]
+        public void ShouldHashRealPairsFromHistory(HashType hashType, string typeName)
+        {
+            var hashFactory = HashFactory.GetHashType(hashType);
+            var pairs = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Data", "RealHashPairs.txt"))
+                .Where(line => !line.StartsWith(':'))
+                .Select(line => line.Split(" :: ", 3))
+                .Where(fields => fields[1] == typeName)
+                .Select(fields => (Hash: Convert.ToUInt64(fields[0], 16), Value: fields[2]))
+                .ToList();
+
+            Assert.NotEmpty(pairs);
+            Assert.Empty(pairs.Where(pair => hashFactory.Hash(pair.Value) != pair.Hash));
+        }
+
+        [Theory]
         [InlineData("", 0xFFFFFFFFUL)]
         [InlineData("a", 0x40UL)]
         [InlineData("ab", 0x8A2UL)]

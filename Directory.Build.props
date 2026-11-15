@@ -1,5 +1,5 @@
 ﻿<Project>
   <PropertyGroup>
-    <DotNetVersion>net6.0</DotNetVersion>
+    <DotNetVersion>net8.0</DotNetVersion>
   </PropertyGroup>
 </Project>

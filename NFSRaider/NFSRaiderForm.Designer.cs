@@ -70,10 +70,10 @@
             LblTextCollidingStrings = new System.Windows.Forms.Label();
             LblCollidingStrings = new System.Windows.Forms.Label();
             GrpBruteforceOptions = new System.Windows.Forms.GroupBox();
-            NumericProcessorsCount = new System.Windows.Forms.NumericUpDown();
+            NumProcessorsCount = new System.Windows.Forms.NumericUpDown();
             LblBruteforceOptionsProcessors = new System.Windows.Forms.Label();
-            NumericMaxVariations = new System.Windows.Forms.NumericUpDown();
-            NumericMinVariations = new System.Windows.Forms.NumericUpDown();
+            NumMaxVariations = new System.Windows.Forms.NumericUpDown();
+            NumMinVariations = new System.Windows.Forms.NumericUpDown();
             ChkBruteforceWithRepetition = new System.Windows.Forms.CheckBox();
             ChkTryToBruteforce = new System.Windows.Forms.CheckBox();
             LblWordsBetweenVariations = new System.Windows.Forms.Label();
@@ -94,8 +94,8 @@
             CboRaiderMode = new System.Windows.Forms.ComboBox();
             BtnSearchAll = new System.Windows.Forms.Button();
             ChkCaseSensitive = new System.Windows.Forms.CheckBox();
-            menuStrip1 = new System.Windows.Forms.MenuStrip();
-            fileToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            MenuStripNFSRaider = new System.Windows.Forms.MenuStrip();
+            MenuFileToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             CreateMergedKeysFileToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             MenuLoadResultsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             FileToolStripSeparator1 = new System.Windows.Forms.ToolStripSeparator();
@@ -111,10 +111,10 @@
             GrpHashingOptions.SuspendLayout();
             GrpStatistics.SuspendLayout();
             GrpBruteforceOptions.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)NumericProcessorsCount).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)NumericMaxVariations).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)NumericMinVariations).BeginInit();
-            menuStrip1.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)NumProcessorsCount).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)NumMaxVariations).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)NumMinVariations).BeginInit();
+            MenuStripNFSRaider.SuspendLayout();
             GrpKeyFilesOptions.SuspendLayout();
             SuspendLayout();
             // 
@@ -143,6 +143,7 @@
             BtnLoadFile.Size = new System.Drawing.Size(144, 27);
             BtnLoadFile.TabIndex = 0;
             BtnLoadFile.Text = "Load file";
+            ToolTipNFSRaider.SetToolTip(BtnLoadFile, "Choose the file to read the hashes (Unhasher) or the strings (Hasher) from");
             BtnLoadFile.UseVisualStyleBackColor = true;
             BtnLoadFile.Click += BtnLoadFile_Click;
             // 
@@ -156,6 +157,7 @@
             TxtLoadFromText.ScrollBars = System.Windows.Forms.ScrollBars.Both;
             TxtLoadFromText.Size = new System.Drawing.Size(182, 259);
             TxtLoadFromText.TabIndex = 1;
+            ToolTipNFSRaider.SetToolTip(TxtLoadFromText, "Unhasher: the hashes, separated by spaces, tabs or new lines.\r\nHasher: one string per line");
             // 
             // GrpLoadOptions
             // 
@@ -307,6 +309,7 @@
             CboNumericBase.Name = "CboNumericBase";
             CboNumericBase.Size = new System.Drawing.Size(182, 23);
             CboNumericBase.TabIndex = 0;
+            ToolTipNFSRaider.SetToolTip(CboNumericBase, "Numeric base of the hashes in the text box. Values that aren't valid hashes in this base are ignored");
             CboNumericBase.SelectedIndexChanged += CboNumericBase_SelectedIndexChanged;
             // 
             // GrpHashingOptions
@@ -423,6 +426,7 @@
             BtnStartStop.Size = new System.Drawing.Size(106, 27);
             BtnStartStop.TabIndex = 12;
             BtnStartStop.Text = "Start/Stop";
+            ToolTipNFSRaider.SetToolTip(BtnStartStop, "Start with the current options, or stop the running search");
             BtnStartStop.UseVisualStyleBackColor = true;
             BtnStartStop.Click += BtnStartStop_Click;
             // 
@@ -434,6 +438,7 @@
             BtnClear.Size = new System.Drawing.Size(106, 27);
             BtnClear.TabIndex = 13;
             BtnClear.Text = "Clear";
+            ToolTipNFSRaider.SetToolTip(BtnClear, "Remove all the results from the list");
             BtnClear.UseVisualStyleBackColor = true;
             BtnClear.Click += BtnClear_Click;
             // 
@@ -492,6 +497,7 @@
             LblTextUnresolvedHashes.Size = new System.Drawing.Size(108, 15);
             LblTextUnresolvedHashes.TabIndex = 2;
             LblTextUnresolvedHashes.Text = "Unresolved hashes:";
+            ToolTipNFSRaider.SetToolTip(LblTextUnresolvedHashes, "Hashes without a known string that are in the unresolved keys files, some with a known start of the string");
             // 
             // LblTotalHashes
             // 
@@ -532,6 +538,7 @@
             LblTextKnownHashes.Size = new System.Drawing.Size(86, 15);
             LblTextKnownHashes.TabIndex = 0;
             LblTextKnownHashes.Text = "Known hashes:";
+            ToolTipNFSRaider.SetToolTip(LblTextKnownHashes, "Hashes with at least one known string");
             // 
             // LblTextUnknownHashes
             // 
@@ -542,6 +549,7 @@
             LblTextUnknownHashes.Size = new System.Drawing.Size(100, 15);
             LblTextUnknownHashes.TabIndex = 6;
             LblTextUnknownHashes.Text = "Unknown hashes:";
+            ToolTipNFSRaider.SetToolTip(LblTextUnknownHashes, "Hashes not found in the key files nor in the unresolved keys files");
             // 
             // LblTextTotalHashes
             // 
@@ -552,6 +560,7 @@
             LblTextTotalHashes.Size = new System.Drawing.Size(88, 15);
             LblTextTotalHashes.TabIndex = 8;
             LblTextTotalHashes.Text = "Total of hashes:";
+            ToolTipNFSRaider.SetToolTip(LblTextTotalHashes, "Number of different hashes in the list");
             // 
             // LblTextCollidingStrings
             // 
@@ -576,10 +585,10 @@
             // 
             // GrpBruteforceOptions
             // 
-            GrpBruteforceOptions.Controls.Add(NumericProcessorsCount);
+            GrpBruteforceOptions.Controls.Add(NumProcessorsCount);
             GrpBruteforceOptions.Controls.Add(LblBruteforceOptionsProcessors);
-            GrpBruteforceOptions.Controls.Add(NumericMaxVariations);
-            GrpBruteforceOptions.Controls.Add(NumericMinVariations);
+            GrpBruteforceOptions.Controls.Add(NumMaxVariations);
+            GrpBruteforceOptions.Controls.Add(NumMinVariations);
             GrpBruteforceOptions.Controls.Add(ChkBruteforceWithRepetition);
             GrpBruteforceOptions.Controls.Add(ChkTryToBruteforce);
             GrpBruteforceOptions.Controls.Add(LblWordsBetweenVariations);
@@ -595,18 +604,18 @@
             GrpBruteforceOptions.TabStop = false;
             GrpBruteforceOptions.Text = "Bruteforce options";
             // 
-            // NumericProcessorsCount
+            // NumProcessorsCount
             // 
-            NumericProcessorsCount.Location = new System.Drawing.Point(256, 70);
-            NumericProcessorsCount.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            NumericProcessorsCount.Maximum = new decimal(new int[] { 1, 0, 0, 0 });
-            NumericProcessorsCount.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
-            NumericProcessorsCount.Name = "NumericProcessorsCount";
-            NumericProcessorsCount.Size = new System.Drawing.Size(48, 23);
-            NumericProcessorsCount.TabIndex = 7;
-            ToolTipNFSRaider.SetToolTip(NumericProcessorsCount, "Number of threads used by the bruteforce");
-            NumericProcessorsCount.Value = new decimal(new int[] { 1, 0, 0, 0 });
-            NumericProcessorsCount.Leave += NumericProcessorsCount_Leave;
+            NumProcessorsCount.Location = new System.Drawing.Point(256, 70);
+            NumProcessorsCount.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            NumProcessorsCount.Maximum = new decimal(new int[] { 1, 0, 0, 0 });
+            NumProcessorsCount.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
+            NumProcessorsCount.Name = "NumProcessorsCount";
+            NumProcessorsCount.Size = new System.Drawing.Size(48, 23);
+            NumProcessorsCount.TabIndex = 7;
+            ToolTipNFSRaider.SetToolTip(NumProcessorsCount, "Number of threads used by the bruteforce");
+            NumProcessorsCount.Value = new decimal(new int[] { 1, 0, 0, 0 });
+            NumProcessorsCount.Leave += NumProcessorsCount_Leave;
             // 
             // LblBruteforceOptionsProcessors
             // 
@@ -618,27 +627,29 @@
             LblBruteforceOptionsProcessors.TabIndex = 6;
             LblBruteforceOptionsProcessors.Text = "Processors";
             // 
-            // NumericMaxVariations
+            // NumMaxVariations
             // 
-            NumericMaxVariations.Location = new System.Drawing.Point(132, 70);
-            NumericMaxVariations.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            NumericMaxVariations.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
-            NumericMaxVariations.Name = "NumericMaxVariations";
-            NumericMaxVariations.Size = new System.Drawing.Size(48, 23);
-            NumericMaxVariations.TabIndex = 5;
-            NumericMaxVariations.Value = new decimal(new int[] { 6, 0, 0, 0 });
-            NumericMaxVariations.Leave += NumericMaxVariations_Leave;
+            NumMaxVariations.Location = new System.Drawing.Point(132, 70);
+            NumMaxVariations.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            NumMaxVariations.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
+            NumMaxVariations.Name = "NumMaxVariations";
+            NumMaxVariations.Size = new System.Drawing.Size(48, 23);
+            NumMaxVariations.TabIndex = 5;
+            ToolTipNFSRaider.SetToolTip(NumMaxVariations, "Maximum number of variations in each generated string");
+            NumMaxVariations.Value = new decimal(new int[] { 6, 0, 0, 0 });
+            NumMaxVariations.Leave += NumMaxVariations_Leave;
             // 
-            // NumericMinVariations
+            // NumMinVariations
             // 
-            NumericMinVariations.Location = new System.Drawing.Point(41, 70);
-            NumericMinVariations.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            NumericMinVariations.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
-            NumericMinVariations.Name = "NumericMinVariations";
-            NumericMinVariations.Size = new System.Drawing.Size(48, 23);
-            NumericMinVariations.TabIndex = 3;
-            NumericMinVariations.Value = new decimal(new int[] { 1, 0, 0, 0 });
-            NumericMinVariations.Leave += NumericMinVariations_Leave;
+            NumMinVariations.Location = new System.Drawing.Point(41, 70);
+            NumMinVariations.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            NumMinVariations.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
+            NumMinVariations.Name = "NumMinVariations";
+            NumMinVariations.Size = new System.Drawing.Size(48, 23);
+            NumMinVariations.TabIndex = 3;
+            ToolTipNFSRaider.SetToolTip(NumMinVariations, "Minimum number of variations in each generated string");
+            NumMinVariations.Value = new decimal(new int[] { 1, 0, 0, 0 });
+            NumMinVariations.Leave += NumMinVariations_Leave;
             // 
             // ChkBruteforceWithRepetition
             // 
@@ -713,6 +724,7 @@
             TxtSearch.Name = "TxtSearch";
             TxtSearch.Size = new System.Drawing.Size(456, 23);
             TxtSearch.TabIndex = 0;
+            ToolTipNFSRaider.SetToolTip(TxtSearch, "Text to search for in the hashes, strings and infos of the list");
             // 
             // BtnSearchPrevious
             // 
@@ -722,6 +734,7 @@
             BtnSearchPrevious.Size = new System.Drawing.Size(110, 27);
             BtnSearchPrevious.TabIndex = 2;
             BtnSearchPrevious.Text = "Previous";
+            ToolTipNFSRaider.SetToolTip(BtnSearchPrevious, "Select the previous result whose hash, string or info contains the search text");
             BtnSearchPrevious.UseVisualStyleBackColor = true;
             BtnSearchPrevious.Click += BtnSearchPrevious_Click;
             // 
@@ -733,6 +746,7 @@
             BtnSearchNext.Size = new System.Drawing.Size(111, 27);
             BtnSearchNext.TabIndex = 3;
             BtnSearchNext.Text = "Next";
+            ToolTipNFSRaider.SetToolTip(BtnSearchNext, "Select the next result whose hash, string or info contains the search text");
             BtnSearchNext.UseVisualStyleBackColor = true;
             BtnSearchNext.Click += BtnSearchNext_Click;
             // 
@@ -848,6 +862,7 @@
             BtnSearchAll.Size = new System.Drawing.Size(110, 27);
             BtnSearchAll.TabIndex = 4;
             BtnSearchAll.Text = "All";
+            ToolTipNFSRaider.SetToolTip(BtnSearchAll, "Select all the results whose hash, string or info contains the search text");
             BtnSearchAll.UseVisualStyleBackColor = true;
             BtnSearchAll.Click += BtnSearchAll_Click;
             // 
@@ -860,24 +875,25 @@
             ChkCaseSensitive.Size = new System.Drawing.Size(99, 19);
             ChkCaseSensitive.TabIndex = 1;
             ChkCaseSensitive.Text = "Case sensitive";
+            ToolTipNFSRaider.SetToolTip(ChkCaseSensitive, "Match the search text with the exact letter case");
             ChkCaseSensitive.UseVisualStyleBackColor = true;
             ChkCaseSensitive.CheckedChanged += ChkCaseSensitive_CheckedChanged;
             // 
-            // menuStrip1
+            // MenuStripNFSRaider
             // 
-            menuStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { fileToolStripMenuItem });
-            menuStrip1.Location = new System.Drawing.Point(0, 0);
-            menuStrip1.Name = "menuStrip1";
-            menuStrip1.Size = new System.Drawing.Size(1031, 24);
-            menuStrip1.TabIndex = 22;
-            menuStrip1.Text = "menuStrip1";
+            MenuStripNFSRaider.Items.AddRange(new System.Windows.Forms.ToolStripItem[] { MenuFileToolStripMenuItem });
+            MenuStripNFSRaider.Location = new System.Drawing.Point(0, 0);
+            MenuStripNFSRaider.Name = "MenuStripNFSRaider";
+            MenuStripNFSRaider.Size = new System.Drawing.Size(1031, 24);
+            MenuStripNFSRaider.TabIndex = 22;
+            MenuStripNFSRaider.Text = "MenuStripNFSRaider";
             // 
-            // fileToolStripMenuItem
+            // MenuFileToolStripMenuItem
             // 
-            fileToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { MenuImportConfigurationToolStripMenuItem, MenuExportConfigurationToolStripMenuItem, FileToolStripSeparator1, MenuLoadResultsToolStripMenuItem, MenuLoadUnresolvedHashesToolStripMenuItem, FileToolStripSeparator2, CreateMergedKeysFileToolStripMenuItem });
-            fileToolStripMenuItem.Name = "fileToolStripMenuItem";
-            fileToolStripMenuItem.Size = new System.Drawing.Size(37, 20);
-            fileToolStripMenuItem.Text = "File";
+            MenuFileToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { MenuImportConfigurationToolStripMenuItem, MenuExportConfigurationToolStripMenuItem, FileToolStripSeparator1, MenuLoadResultsToolStripMenuItem, MenuLoadUnresolvedHashesToolStripMenuItem, FileToolStripSeparator2, CreateMergedKeysFileToolStripMenuItem });
+            MenuFileToolStripMenuItem.Name = "MenuFileToolStripMenuItem";
+            MenuFileToolStripMenuItem.Size = new System.Drawing.Size(37, 20);
+            MenuFileToolStripMenuItem.Text = "File";
             // 
             // CreateMergedKeysFileToolStripMenuItem
             // 
@@ -973,9 +989,9 @@
             Controls.Add(GrpHashingOptions);
             Controls.Add(LstUnhashed);
             Controls.Add(GrpLoadOptions);
-            Controls.Add(menuStrip1);
+            Controls.Add(MenuStripNFSRaider);
             FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
-            MainMenuStrip = menuStrip1;
+            MainMenuStrip = MenuStripNFSRaider;
             Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             MaximizeBox = false;
             Name = "NFSRaiderForm";
@@ -991,11 +1007,11 @@
             GrpStatistics.PerformLayout();
             GrpBruteforceOptions.ResumeLayout(false);
             GrpBruteforceOptions.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)NumericProcessorsCount).EndInit();
-            ((System.ComponentModel.ISupportInitialize)NumericMaxVariations).EndInit();
-            ((System.ComponentModel.ISupportInitialize)NumericMinVariations).EndInit();
-            menuStrip1.ResumeLayout(false);
-            menuStrip1.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)NumProcessorsCount).EndInit();
+            ((System.ComponentModel.ISupportInitialize)NumMaxVariations).EndInit();
+            ((System.ComponentModel.ISupportInitialize)NumMinVariations).EndInit();
+            MenuStripNFSRaider.ResumeLayout(false);
+            MenuStripNFSRaider.PerformLayout();
             GrpKeyFilesOptions.ResumeLayout(false);
             GrpKeyFilesOptions.PerformLayout();
             ResumeLayout(false);
@@ -1047,12 +1063,12 @@
         private System.Windows.Forms.CheckBox ChkTryToBruteforce;
         private System.Windows.Forms.CheckBox ChkBruteforceWithRepetition;
         private System.Windows.Forms.ComboBox CboForceHashListCase;
-        private System.Windows.Forms.NumericUpDown NumericMinVariations;
-        private System.Windows.Forms.NumericUpDown NumericMaxVariations;
+        private System.Windows.Forms.NumericUpDown NumMinVariations;
+        private System.Windows.Forms.NumericUpDown NumMaxVariations;
         private System.Windows.Forms.Label LblTimeElapsed;
         private System.Windows.Forms.ComboBox CboHashTypes;
         private System.Windows.Forms.ComboBox CboEndianness;
-        private System.Windows.Forms.NumericUpDown NumericProcessorsCount;
+        private System.Windows.Forms.NumericUpDown NumProcessorsCount;
         private System.Windows.Forms.Label LblBruteforceOptionsProcessors;
         private System.Windows.Forms.ToolTip ToolTipNFSRaider;
         private System.Windows.Forms.Button BtnSearchAll;
@@ -1063,8 +1079,8 @@
         private System.Windows.Forms.CheckBox ChkCaseSensitive;
         private System.Windows.Forms.ComboBox CboNumericBase;
         private System.Windows.Forms.CheckBox ChkUseUserKeys;
-        private System.Windows.Forms.MenuStrip menuStrip1;
-        private System.Windows.Forms.ToolStripMenuItem fileToolStripMenuItem;
+        private System.Windows.Forms.MenuStrip MenuStripNFSRaider;
+        private System.Windows.Forms.ToolStripMenuItem MenuFileToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem MenuExportConfigurationToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem MenuImportConfigurationToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem CreateMergedKeysFileToolStripMenuItem;

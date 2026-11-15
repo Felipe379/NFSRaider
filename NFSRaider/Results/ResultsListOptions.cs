@@ -7,6 +7,7 @@ namespace NFSRaider.Results
         public ResultsColumn? SortColumn { get; set; }
         public bool SortDescending { get; set; }
         public bool IgnoreRepeatedStrings { get; set; }
+        public bool ShowUniqueCollidingStrings { get; set; }
         public bool GroupByHashes { get; set; }
         public bool SeparateUnmatching { get; set; }
         public bool IgnoreUnmatching { get; set; }
@@ -23,6 +24,7 @@ namespace NFSRaider.Results
         public bool SameAsExceptSort(ResultsListOptions other)
         {
             return IgnoreRepeatedStrings == other.IgnoreRepeatedStrings &&
+                ShowUniqueCollidingStrings == other.ShowUniqueCollidingStrings &&
                 GroupByHashes == other.GroupByHashes &&
                 SeparateUnmatching == other.SeparateUnmatching &&
                 IgnoreUnmatching == other.IgnoreUnmatching &&

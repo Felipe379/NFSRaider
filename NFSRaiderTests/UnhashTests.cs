@@ -1,5 +1,4 @@
-﻿using NFSRaider;
-using NFSRaider.Case;
+﻿using NFSRaider.Case;
 using NFSRaider.Enums;
 using NFSRaider.Hash;
 using NFSRaider.Raider;
