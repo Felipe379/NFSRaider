@@ -5,8 +5,10 @@ using NFSRaider.Helpers;
 using NFSRaider.Keys;
 using NFSRaider.Raider;
 using NFSRaider.Raider.Model;
+using NFSRaider.Results;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Data;
 using System.Diagnostics;
 using System.IO;
@@ -23,10 +25,20 @@ namespace NFSRaider
         public NFSRaiderForm()
         {
             InitializeComponent();
+            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            FillComboBox<CaseOptions>(CboForceHashListCase);
+            FillComboBox<Endianness>(CboEndianness);
+            FillComboBox<HashType>(CboHashTypes);
+            FillComboBox<RaiderMode>(CboRaiderMode);
+            FillComboBox<NumericBase>(CboNumericBase);
+            FillComboBox<NumericBase>(CboNumericBaseLst);
+            SetExportFormatToolTip();
             ComponentsChanged();
-            CboOrderBy.SelectedIndex = (int)OrderOptions.None;
+            LstUnhashed.ContextMenuStrip = new ContextMenuStrip();
+            LstUnhashed.ContextMenuStrip.Opening += LstUnhashedContextMenu_Opening;
+            UpdateListColumns(false);
             ChkBruteforceWithRepetition.Checked = Convert.ToBoolean((int)GenerateOption.WithRepetition);
-            ChkCaseSensitive.Checked = new[] { StringComparison.CurrentCulture, StringComparison.InvariantCulture, StringComparison.Ordinal }.Contains(StringComparison.InvariantCultureIgnoreCase);
+            ChkCaseSensitive.Checked = new[] { StringComparison.CurrentCulture, StringComparison.InvariantCulture, StringComparison.Ordinal }.Contains(StringComparison.OrdinalIgnoreCase);
             CboForceHashListCase.SelectedIndex = (int)CaseOptions.None;
             CboEndianness.SelectedIndex = (int)Endianness.BigEndian;
             CboHashTypes.SelectedIndex = (int)HashType.Bin;
@@ -42,21 +54,56 @@ namespace NFSRaider
 #endif
         }
 
+        private static void FillComboBox<TEnum>(ComboBox comboBox) where TEnum : struct, Enum
+        {
+            comboBox.Items.AddRange(Enum.GetValues<TEnum>().Select(c => (object)c.GetDisplayName()).ToArray());
+        }
+
+        private void SetExportFormatToolTip()
+        {
+            var placeholders = Enum.GetValues<ResultsPlaceholder>().Select(c => c.GetDisplayName() + " - " + c switch
+            {
+                ResultsPlaceholder.Hash => "the hash, in the numeric base selected for the list",
+                ResultsPlaceholder.Type => "the hash type: " + string.Join(", ", Enum.GetValues<HashType>().Select(d => d.GetDisplayName())),
+                _ => "the string; a collapsed group joins all its strings with \" / \"",
+            });
+
+            var toolTip = $"Format of each line exported by \"Export hashes\" and copied by \"Copy rows\" (Ctrl+C).{Environment.NewLine}" +
+                $"Accepted placeholders:{Environment.NewLine}" +
+                string.Join(Environment.NewLine, placeholders);
+
+            ToolTipNFSRaider.SetToolTip(LblExportOptionsExportFormat, toolTip);
+            ToolTipNFSRaider.SetToolTip(TxtExportFormat, toolTip);
+        }
+
         private HashFactory HashFactory { get; set; }
         private CaseFactory CaseFactory { get; set; }
 
-        private List<RaiderResult> ListBoxDataSource { get; set; } = new List<RaiderResult>();
+        private List<RaiderResult> ResultsSource { get; set; } = new List<RaiderResult>();
         private string FilePath { get; set; }
         private GenerateOption GenerateOption { get; set; }
         private Endianness UnhashingEndianness { get; set; }
-        private OrderOptions OrderOption { get; set; }
+        private ResultsColumn? SortColumn { get; set; }
+        private bool SortDescending { get; set; }
+        private HashSet<ResultsColumn> VisibleColumns { get; } = new HashSet<ResultsColumn> { ResultsColumn.Hash, ResultsColumn.String };
+        private List<ResultsColumn?> DisplayedColumns { get; } = new List<ResultsColumn?>();
+        private bool ListGroupedByHashes { get; set; }
         private RaiderMode RaiderMode { get; set; }
         private NumericBase NumericBase { get; set; }
         private NumericBase NumericBaseLst { get; set; }
+        private KeysCache KeysCache { get; } = new KeysCache();
+        private ResultsList ResultsList { get; } = new ResultsList();
+        private KeysCache ActiveKeysCache => ChkKeepKeyFilesLoaded.Checked ? KeysCache : null;
 
         private TimeElapsed _timer;
+        private bool _isImportingConfiguration;
+        private bool _isRevertingCheckBox;
+        private bool _isListOutdated;
+        private double _averageCharWidth;
+        private readonly Stopwatch _listRebuildTimer = Stopwatch.StartNew();
+        private static readonly TimeSpan ListRebuildInterval = TimeSpan.FromSeconds(5);
 
-        private StringComparison SearchOptionStringComparasion { get; set; } = StringComparison.InvariantCultureIgnoreCase;
+        private StringComparison SearchOptionStringComparasion { get; set; } = StringComparison.OrdinalIgnoreCase;
 
         private CancellationTokenSource CancellationTokenSource { get; set; }
         private Task BruteforceTask { get; set; }
@@ -66,19 +113,19 @@ namespace NFSRaider
         {
             Invoke((MethodInvoker)(() =>
             {
-                ListBoxDataSource.Add(result);
-                ChangedListBoxDataSource();
+                ResultsSource.Add(result);
+                AddedToResultsSource(new[] { result });
             }));
         }
 
 
         public void UpdateFormDuringBruteforce(IEnumerable<RaiderResult> results)
         {
-            var resultsList = results.ToList();
+            var resultsList = results as List<RaiderResult> ?? results.ToList();
             Invoke((MethodInvoker)(() =>
             {
-                ListBoxDataSource.AddRange(resultsList);
-                ChangedListBoxDataSource();
+                ResultsSource.AddRange(resultsList);
+                AddedToResultsSource(resultsList);
             }));
         }
 
@@ -157,7 +204,7 @@ namespace NFSRaider
 
                         if (RaiderMode == RaiderMode.Unhasher)
                         {
-                            var buildKeys = new BuildKeys(HashFactory, CaseFactory, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, NumericProcessorsCount.Value);
+                            var buildKeys = new BuildKeys(HashFactory, CaseFactory, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, NumericProcessorsCount.Value, ActiveKeysCache);
                             fileUnhash = new FileUnhash(this, HashFactory, FilePath, UnhashingEndianness, buildKeys,
                                 TxtFileStartOffset.Text, TxtFileEndOffset.Text, TxtFileReadHashes.Text, TxtFileSkipHashes.Text);
                         }
@@ -189,8 +236,8 @@ namespace NFSRaider
                                 {
                                     Invoke((MethodInvoker)(() =>
                                     {
-                                        ListBoxDataSource = results;
-                                        ChangedListBoxDataSource();
+                                        ResultsSource = results;
+                                        ChangedResultsSource();
                                     }));
                                 }
                             }
@@ -229,7 +276,7 @@ namespace NFSRaider
 
                             var bruteForce = new Unhash(this, HashFactory, CaseFactory, GenerateOption, UnhashingEndianness, TxtLoadFromText.Text, Numeric.Bases[NumericBase].Base,
                                 ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, ChkTryToBruteforce.Checked,
-                                TxtPrefixes.Text, TxtSuffixes.Text, TxtVariations.Text, TxtWordsBetweenVariations.Text, NumericMinVariations.Value, NumericMaxVariations.Value, NumericProcessorsCount.Value);
+                                TxtPrefixes.Text, TxtSuffixes.Text, TxtVariations.Text, TxtWordsBetweenVariations.Text, NumericMinVariations.Value, NumericMaxVariations.Value, NumericProcessorsCount.Value, ActiveKeysCache);
                             _timer = new TimeElapsed(bruteForce.UpdateTimeElapsed, TimeSpan.FromSeconds(1));
 
                             _timer.Start();
@@ -304,6 +351,10 @@ namespace NFSRaider
             _timer.StopAndDispose();
             UpdateTimeEllapsed();
             _timer = null;
+
+            if (_isListOutdated)
+                ChangedResultsSource();
+
             GC.Collect();
 
             if (task?.IsFaulted == true)
@@ -316,116 +367,282 @@ namespace NFSRaider
 
         private void BtnClear_Click(object sender, EventArgs e)
         {
-            LstUnhashed.DataSource = null;
-            LstUnhashed.Items.Clear();
+            ResultsList.Clear();
+            LstUnhashed.SelectedIndices.Clear();
+            LstUnhashed.VirtualListSize = 0;
             LblKnownHashes.Text = "0";
+            LblUnresolvedHashes.Text = "0";
             LblUnknownHashes.Text = "0";
             LblTotalHashes.Text = "0";
-            ListBoxDataSource = new List<RaiderResult>();
+            ResultsSource = new List<RaiderResult>();
         }
 
-        private void ChangedListBoxDataSource()
+        private void ChangedResultsSource()
         {
-            LstUnhashed.BeginUpdate();
+            var currentSelectedItem = LstUnhashed.SelectedIndices.Count > 0 ? LstUnhashed.SelectedIndices[0] : -1;
 
-            var listBoxDataSource = ListBoxDataSource
-                .Select(c => new RaiderResult { Hash = (c.Hash), IsKnown = c.IsKnown, Value = c.Value, IsHash64 = c.IsHash64 });
+            var options = GetResultsListOptions();
+            ResultsList.Build(ResultsSource, options);
+            _listRebuildTimer.Restart();
+            _isListOutdated = false;
 
-            if (ChkReverseHashes.Checked)
+            UpdateListColumns(options.GroupByHashes);
+            UpdateListStats(currentSelectedItem);
+        }
+
+        private void AddedToResultsSource(IEnumerable<RaiderResult> results)
+        {
+            var currentSelectedItem = LstUnhashed.SelectedIndices.Count > 0 ? LstUnhashed.SelectedIndices[0] : -1;
+
+            var options = GetResultsListOptions();
+
+            if (!_isListOutdated && ResultsList.TryAppend(results, options))
+                UpdateListStats(currentSelectedItem);
+            else if (!ResultsList.CanAppend(options.SortColumn) && BruteforceTaskNotFinished() && _listRebuildTimer.Elapsed < ListRebuildInterval)
+                _isListOutdated = true;
+            else
+                ChangedResultsSource();
+        }
+
+        private ResultsListOptions GetResultsListOptions()
+        {
+            return new ResultsListOptions
             {
-                listBoxDataSource = listBoxDataSource.Select(c =>
-                {
-                    c.Hash = Hashes.Reverse(c.Hash, c.IsHash64);
-                    return c;
-                });
-            }
+                SortColumn = SortColumn,
+                SortDescending = SortDescending,
+                IgnoreRepeatedStrings = ChkIgnoreRepeatedStrings.Checked,
+                GroupByHashes = ChkGroupByHashes.Checked,
+                SeparateUnmatching = ChkSeparateUnmatching.Enabled && ChkSeparateUnmatching.Checked,
+                IgnoreUnmatching = ChkIgnoreUnmatching.Enabled && ChkIgnoreUnmatching.Checked,
+                ReverseHashes = ChkReverseHashes.Checked,
+                Format = TxtExportFormat.Text,
+                NumericBase = NumericBaseLst,
+            };
+        }
 
-            switch (OrderOption)
-            {
-                case OrderOptions.HashAsc:
-                    listBoxDataSource = listBoxDataSource
-                        .OrderBy(c => c.Hash);
-                    break;
-                case OrderOptions.HashDesc:
-                    listBoxDataSource = listBoxDataSource
-                        .OrderByDescending(c => c.Hash);
-                    break;
-                case OrderOptions.StringAsc:
-                    listBoxDataSource = listBoxDataSource
-                        .OrderBy(c => c.Value);
-                    break;
-                case OrderOptions.StringDesc:
-                    listBoxDataSource = listBoxDataSource
-                        .OrderByDescending(c => c.Value);
-                    break;
-                default:
-                    break;
-            }
-
-            if (ChkIgnoreRepeatedStrings.Checked)
-            {
-                listBoxDataSource = listBoxDataSource
-                    .GroupBy(c => c.Value)
-                    .Select(c => c.First());
-            }
-
-            if (ChkIgnoreRepeatedHashes.Checked)
-            {
-                listBoxDataSource = listBoxDataSource
-                    .GroupBy(c => (c.Hash, c.IsHash64))
-                    .Select(c =>
-                    {
-                        return c.Select(d =>
-                        {
-                            d.IsKnown = c.Any(e => e.IsKnown);
-                            d.Value = string.Join(" / ", c.Select(e => e.Value).Distinct());
-                            return d;
-                        }).First();
-                    });
-            }
-
-            var currentSelectedItem = LstUnhashed.SelectedIndex;
-
-            var format = TxtExportFormat.Text;
-
-            var knownHashes = 0;
-            var unknownHashes = 0;
-
-            var dataSource = new List<string>();
-            var currentString = string.Empty;
-            var numericBase = Numeric.Bases[NumericBaseLst];
-
-            foreach (var item in listBoxDataSource)
-            {
-                if (item.IsKnown)
-                    knownHashes++;
-                else
-                    unknownHashes++;
-
-                dataSource.Add(format.Replace("(HASH)", item.Hash.ToBaseString(numericBase.Base).PadLeft(item.IsHash64 ? numericBase.L64 : numericBase.L32, '0')).Replace("(STRING)", item.Value));
-            }
-
-            var listBoxDataSourceCount = knownHashes + unknownHashes;
-
-            if (listBoxDataSourceCount <= currentSelectedItem && listBoxDataSourceCount > 0)
-            {
-                currentSelectedItem = listBoxDataSourceCount - 1;
-            }
-            else if (listBoxDataSourceCount == 0)
-            {
-                currentSelectedItem = -1;
-            }
+        private void UpdateListStats(int currentSelectedItem)
+        {
+            var knownHashes = ResultsList.CountOf(HashStatus.Known);
+            var unresolvedHashes = ResultsList.CountOf(HashStatus.Unresolved);
+            var unknownHashes = ResultsList.CountOf(HashStatus.Unknown);
 
             LblKnownHashes.Text = knownHashes.ToString();
+            LblUnresolvedHashes.Text = unresolvedHashes.ToString();
             LblUnknownHashes.Text = unknownHashes.ToString();
-            LblTotalHashes.Text = listBoxDataSourceCount.ToString();
-            LstUnhashed.DataSource = dataSource;
-            LstUnhashed.ClearSelected();
-            LstUnhashed.SelectedIndex = currentSelectedItem;
+            LblTotalHashes.Text = (knownHashes + unresolvedHashes + unknownHashes).ToString();
+
+            RefreshListRows(Math.Min(currentSelectedItem, ResultsList.Rows.Count - 1), false);
 
             UpdateTimeEllapsed();
+        }
 
+        private void RefreshListRows(int selectedRow, bool ensureVisible)
+        {
+            LstUnhashed.BeginUpdate();
+            LstUnhashed.SelectedIndices.Clear();
+            LstUnhashed.VirtualListSize = ResultsList.Rows.Count;
+
+            var stringColumn = DisplayedColumns.IndexOf(ResultsColumn.String);
+
+            if (stringColumn >= 0)
+            {
+                if (_averageCharWidth == 0)
+                    _averageCharWidth = TextRenderer.MeasureText("0123456789ABCDEFabcdef_", LstUnhashed.Font).Width / 23.0;
+
+                var column = LstUnhashed.Columns[stringColumn];
+                column.Width = Math.Min(30000, Math.Max(column.Width, (int)(ResultsList.MaxStringLength * _averageCharWidth)));
+            }
+
+            if (selectedRow >= 0)
+            {
+                LstUnhashed.SelectedIndices.Add(selectedRow);
+                LstUnhashed.FocusedItem = LstUnhashed.Items[selectedRow];
+
+                if (ensureVisible)
+                    LstUnhashed.EnsureVisible(selectedRow);
+            }
+
+            LstUnhashed.Invalidate();
             LstUnhashed.EndUpdate();
+        }
+
+        private void UpdateListColumns(bool groupByHashes)
+        {
+            ListGroupedByHashes = groupByHashes;
+
+            var columns = new List<ResultsColumn?>();
+
+            if (groupByHashes)
+                columns.Add(null);
+
+            columns.AddRange(Enum.GetValues<ResultsColumn>().Where(VisibleColumns.Contains).Select(c => (ResultsColumn?)c));
+
+            if (!columns.SequenceEqual(DisplayedColumns))
+            {
+                var hashText = "0x" + new string('0', Numeric.Bases[NumericBaseLst].L64);
+
+                LstUnhashed.BeginUpdate();
+                LstUnhashed.Columns.Clear();
+                DisplayedColumns.Clear();
+                DisplayedColumns.AddRange(columns);
+
+                foreach (var column in columns)
+                {
+                    var width = column switch
+                    {
+                        null => TextRenderer.MeasureText("[+] 00000", LstUnhashed.Font).Width,
+                        ResultsColumn.Hash => TextRenderer.MeasureText(hashText, LstUnhashed.Font).Width + 12,
+                        ResultsColumn.String => Math.Max(120, LstUnhashed.ClientSize.Width - LstUnhashed.Columns.Cast<ColumnHeader>().Sum(c => c.Width)),
+                        _ => TextRenderer.MeasureText("Unresolved ▲", LstUnhashed.Font).Width + 12,
+                    };
+
+                    LstUnhashed.Columns.Add(string.Empty, width);
+                }
+
+                LstUnhashed.EndUpdate();
+            }
+
+            RefreshColumnHeaders();
+        }
+
+        private void RefreshColumnHeaders()
+        {
+            for (int i = 0; i < DisplayedColumns.Count; i++)
+            {
+                var column = DisplayedColumns[i];
+
+                LstUnhashed.Columns[i].Text = column == null
+                    ? string.Empty
+                    : column.Value.GetDisplayName() + (SortColumn == column ? (SortDescending ? " ▼" : " ▲") : string.Empty);
+            }
+        }
+
+        private void LstUnhashed_ColumnClick(object sender, ColumnClickEventArgs e)
+        {
+            var column = DisplayedColumns[e.Column];
+
+            if (column == null)
+                return;
+
+            if (SortColumn != column)
+            {
+                SortColumn = column;
+                SortDescending = false;
+            }
+            else if (!SortDescending)
+            {
+                SortDescending = true;
+            }
+            else
+            {
+                SortColumn = null;
+                SortDescending = false;
+            }
+
+            ChangedResultsSource();
+        }
+
+        private void LstUnhashed_RetrieveVirtualItem(object sender, RetrieveVirtualItemEventArgs e)
+        {
+            var cells = new string[DisplayedColumns.Count];
+
+            for (int i = 0; i < cells.Length; i++)
+            {
+                if (e.ItemIndex >= ResultsList.Rows.Count)
+                    cells[i] = string.Empty;
+                else if (DisplayedColumns[i] == null)
+                    cells[i] = ResultsList.GetGroupText(e.ItemIndex);
+                else
+                    cells[i] = ResultsList.GetCellText(e.ItemIndex, DisplayedColumns[i].Value);
+            }
+
+            e.Item = new ListViewItem(cells);
+        }
+
+        private void LstUnhashed_MouseClick(object sender, MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left)
+                return;
+
+            var hit = LstUnhashed.HitTest(e.Location);
+
+            if (hit.Item == null || hit.SubItem == null)
+                return;
+
+            var column = hit.Item.SubItems.IndexOf(hit.SubItem);
+
+            if (column < 0 || column >= DisplayedColumns.Count || DisplayedColumns[column] != null)
+                return;
+
+            if (ResultsList.Toggle(hit.Item.Index))
+                RefreshListRows(hit.Item.Index, false);
+        }
+
+        private void LstUnhashedContextMenu_Opening(object sender, CancelEventArgs e)
+        {
+            var menu = (ContextMenuStrip)sender;
+            var point = LstUnhashed.PointToClient(Cursor.Position);
+            var topItem = LstUnhashed.VirtualListSize > 0 ? LstUnhashed.TopItem : null;
+            var headerHeight = topItem != null ? LstUnhashed.GetItemRect(topItem.Index).Top : LstUnhashed.Font.Height + 8;
+
+            menu.Items.Clear();
+
+            if (point.Y < headerHeight)
+            {
+                foreach (var column in Enum.GetValues<ResultsColumn>())
+                {
+                    var text = ResultsList.CanAppend(column) ? column.GetDisplayName() : $"{column.GetDisplayName()}  (sorting by it updates slower while running)";
+                    var item = new ToolStripMenuItem(text) { Checked = VisibleColumns.Contains(column) };
+                    item.Click += (_, __) => ToggleListColumn(column);
+                    menu.Items.Add(item);
+                }
+
+                return;
+            }
+
+            if (LstUnhashed.SelectedIndices.Count <= 0)
+            {
+                e.Cancel = true;
+                return;
+            }
+
+            var rows = LstUnhashed.SelectedIndices.Cast<int>().ToList();
+            menu.Items.Add("Copy rows", null, (_, __) => CopyToClipboard(ResultsList.GetExportLines(rows)));
+            menu.Items.Add("Copy hashes", null, (_, __) => CopyToClipboard(ResultsList.GetHashes(rows)));
+            menu.Items.Add("Copy strings", null, (_, __) => CopyToClipboard(ResultsList.GetStrings(rows)));
+            menu.Items.Add("Copy strings joined ( / )", null, (_, __) => CopyToClipboard(ResultsList.GetJoinedStrings(rows)));
+        }
+
+        private void ToggleListColumn(ResultsColumn column)
+        {
+            if (VisibleColumns.Contains(column))
+            {
+                if (VisibleColumns.Count == 1)
+                    return;
+
+                VisibleColumns.Remove(column);
+
+                if (SortColumn == column)
+                {
+                    SortColumn = null;
+                    SortDescending = false;
+                    ChangedResultsSource();
+                    return;
+                }
+            }
+            else
+            {
+                VisibleColumns.Add(column);
+            }
+
+            UpdateListColumns(ListGroupedByHashes);
+            RefreshListRows(LstUnhashed.SelectedIndices.Count > 0 ? LstUnhashed.SelectedIndices[0] : -1, false);
+        }
+
+        private static void CopyToClipboard(List<string> lines)
+        {
+            if (lines.Count > 0)
+                Clipboard.SetData(DataFormats.StringFormat, string.Join(Environment.NewLine, lines));
         }
 
         private void UpdateTimeEllapsed()
@@ -451,6 +668,9 @@ namespace NFSRaider
 
             if (MessageBox.Show($"This will merge all the files in the folders {string.Join(" and ", keysToCombine)} into a single file, may take some time and can use a lot of RAM memory if there are a lot of .txt files.{Environment.NewLine}Do you want to continue?", "Create merged list of keys", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
             {
+                if (KeysCache.IsLoaded && KeysCache.UseMergedKeysFile)
+                    ReleaseKeysCache();
+
                 var getAllKeys = new BuildKeys(HashFactory, CaseFactory, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, NumericProcessorsCount.Value);
                 var keysFileCreated = getAllKeys.WriteKeysToFile();
                 GC.Collect();
@@ -513,23 +733,106 @@ namespace NFSRaider
 
         private void ChkUseMainKeys_CheckedChanged(object sender, EventArgs e)
         {
-            KeyListChanged();
+            if (ConfirmKeyFilesOptionsChange(ChkUseMainKeys))
+                KeyListChanged();
         }
 
 
         private void ChkUseUserKeys_CheckedChanged(object sender, EventArgs e)
         {
-            KeyListChanged();
+            if (ConfirmKeyFilesOptionsChange(ChkUseUserKeys))
+                KeyListChanged();
         }
 
         private void ChkUseMergedKeys_CheckedChanged(object sender, EventArgs e)
         {
+            if (ConfirmKeyFilesOptionsChange(ChkUseMergedKeys))
+                KeyListChanged();
+        }
+
+        private void ChkKeepKeyFilesLoaded_CheckedChanged(object sender, EventArgs e)
+        {
+            if (_isRevertingCheckBox)
+                return;
+
+            if (_isImportingConfiguration)
+            {
+                if (!ChkKeepKeyFilesLoaded.Checked)
+                    ReleaseKeysCache();
+            }
+            else if (ChkKeepKeyFilesLoaded.Checked)
+            {
+                MessageBox.Show($"The key files will be kept in memory after the next run, so the following runs don't need to read them again.{Environment.NewLine}" +
+                    $"This can use several GB of RAM while the application is open, including during bruteforce.{Environment.NewLine}" +
+                    $"Changes made to the key files are only used after clicking \"Reload key files\" or unchecking this option.",
+                    "Keep key files loaded", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            else if (KeysCache.IsLoaded)
+            {
+                if (MessageBox.Show($"Unchecking this option releases the key files kept in memory and every run will read them again.{Environment.NewLine}Do you want to continue?",
+                    "Keep key files loaded", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK)
+                {
+                    RevertCheckBox(ChkKeepKeyFilesLoaded);
+                    return;
+                }
+
+                ReleaseKeysCache();
+            }
+
             KeyListChanged();
+        }
+
+        private void BtnReloadKeyFiles_Click(object sender, EventArgs e)
+        {
+            ReleaseKeysCache();
+            MessageBox.Show("The key files kept in memory were released and will be read again on the next run.", "Reload key files", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        private bool ConfirmKeyFilesOptionsChange(CheckBox checkBox)
+        {
+            if (_isRevertingCheckBox)
+                return false;
+
+            if (!KeysCache.IsLoaded)
+                return true;
+
+            if (_isImportingConfiguration || MessageBox.Show($"Changing the key files options releases the key files kept in memory and they will be read again on the next run.{Environment.NewLine}Do you want to continue?",
+                "Keep key files loaded", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) == DialogResult.OK)
+            {
+                ReleaseKeysCache();
+                return true;
+            }
+
+            RevertCheckBox(checkBox);
+            return false;
+        }
+
+        private void RevertCheckBox(CheckBox checkBox)
+        {
+            _isRevertingCheckBox = true;
+
+            try
+            {
+                checkBox.Checked = !checkBox.Checked;
+            }
+            finally
+            {
+                _isRevertingCheckBox = false;
+            }
+        }
+
+        private void ReleaseKeysCache()
+        {
+            KeysCache.Clear();
+            BtnReloadKeyFiles.Enabled = false;
+            GC.Collect();
         }
 
         private void KeyListChanged()
         {
             CboForceHashListCase.Enabled = ChkUseMainKeys.Checked || ChkUseUserKeys.Checked || ChkUseMergedKeys.Checked;
+            ChkKeepKeyFilesLoaded.Enabled = ChkUseMainKeys.Checked || ChkUseUserKeys.Checked || ChkUseMergedKeys.Checked;
+            BtnReloadKeyFiles.Enabled = ChkKeepKeyFilesLoaded.Enabled && ChkKeepKeyFilesLoaded.Checked && KeysCache.IsLoaded;
             CreateMergedKeysFileToolStripMenuItem.Enabled = ChkUseMainKeys.Checked || ChkUseUserKeys.Checked;
 
             ChkUseMainKeys.Enabled = !ChkUseMergedKeys.Checked;
@@ -571,15 +874,6 @@ namespace NFSRaider
             HashFactory = HashFactory.GetHashType(hashType);
         }
 
-        private void CboOrderBy_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            if (Enum.IsDefined(typeof(OrderOptions), CboOrderBy.SelectedIndex))
-                OrderOption = (OrderOptions)CboOrderBy.SelectedIndex;
-            else
-                OrderOption = OrderOptions.None;
-        }
-
-
         private void CboNumericBaseLst_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (Enum.IsDefined(typeof(NumericBase), CboNumericBaseLst.SelectedIndex))
@@ -600,54 +894,24 @@ namespace NFSRaider
 
         private void Search(bool forward)
         {
-            if (LstUnhashed.Items.Count <= 0)
+            if (ResultsList.Rows.Count <= 0)
                 return;
 
             if (string.IsNullOrWhiteSpace(TxtSearch.Text))
             {
-                LstUnhashed.ClearSelected();
+                LstUnhashed.SelectedIndices.Clear();
                 return;
             }
 
-            var selected = LstUnhashed.SelectedIndex;
+            var selected = LstUnhashed.SelectedIndices.Count > 0 ? LstUnhashed.SelectedIndices[0] : -1;
+            var row = ResultsList.Find(TxtSearch.Text, SearchOptionStringComparasion, selected, forward);
 
-            var rowStart = selected >= 0 ? selected : (forward ? 0 : LstUnhashed.Items.Count - 1);
-            var rowEnd = LstUnhashed.Items.Count - 1;
-            var rowStep = forward ? 1 : -1;
+            if (row < 0)
+                return;
 
-            var found = false;
-            var doneFullLoop = false;
-
-            while (!found)
-            {
-                for (; rowStart <= rowEnd && rowStart >= 0; rowStart += rowStep)
-                {
-                    if (rowStart == selected)
-                    {
-                        if (doneFullLoop)
-                            return;
-
-                        continue;
-                    }
-
-                    if (ItemFound(rowStart))
-                    {
-                        found = true;
-                        LstUnhashed.ClearSelected();
-                        LstUnhashed.SetSelected(rowStart, true);
-                        LstUnhashed.Focus();
-                        break;
-                    }
-                }
-
-                if (selected < 0)
-                    return;
-
-                rowStart = forward ? 0 : LstUnhashed.Items.Count - 1;
-                doneFullLoop = true;
-            }
+            RefreshListRows(row, true);
+            LstUnhashed.Focus();
         }
-
 
         private void BtnSearchPrevious_Click(object sender, EventArgs e)
         {
@@ -662,42 +926,37 @@ namespace NFSRaider
 
         private void BtnSearchAll_Click(object sender, EventArgs e)
         {
-            var listOfItems = new List<int>();
-            for (int i = 0; i <= LstUnhashed.Items.Count - 1; i++)
-            {
-                if (ItemFound(i))
-                {
-                    listOfItems.Add(i);
-                }
-            }
+            var listOfItems = ResultsList.FindAll(TxtSearch.Text, SearchOptionStringComparasion);
 
             if (listOfItems.Any())
             {
-                LstUnhashed.ClearSelected();
+                RefreshListRows(-1, false);
 
                 LstUnhashed.BeginUpdate();
 
                 foreach (var item in listOfItems)
                 {
-                    LstUnhashed.SetSelected(item, true);
+                    LstUnhashed.SelectedIndices.Add(item);
                 }
 
+                LstUnhashed.EnsureVisible(listOfItems[0]);
                 LstUnhashed.EndUpdate();
             }
             LstUnhashed.Focus();
         }
 
-        private bool ItemFound(int i)
+        private void ChkGroupByHashes_CheckedChanged(object sender, EventArgs e)
         {
-            return LstUnhashed.Items[i].ToString().Contains(TxtSearch.Text, SearchOptionStringComparasion);
+            ChkSeparateUnmatching.Enabled = ChkGroupByHashes.Checked;
+            ChkIgnoreUnmatching.Enabled = ChkGroupByHashes.Checked;
         }
 
         private void ChkCaseSensitive_CheckedChanged(object sender, EventArgs e)
         {
             if (ChkCaseSensitive.Checked)
-                SearchOptionStringComparasion = StringComparison.InvariantCulture;
+                SearchOptionStringComparasion = StringComparison.Ordinal;
             else
-                SearchOptionStringComparasion = StringComparison.InvariantCultureIgnoreCase;
+                SearchOptionStringComparasion = StringComparison.OrdinalIgnoreCase;
         }
 
         private void BtnResetFormat_Click(object sender, EventArgs e)
@@ -707,8 +966,8 @@ namespace NFSRaider
 
         private void BtnExportHashes_Click(object sender, EventArgs e)
         {
-            var dataToExport = ChkExportSelectedOnly.Checked ? LstUnhashed.SelectedItems.Cast<string>() : (IList<string>)LstUnhashed.DataSource;
-            if (dataToExport != null && dataToExport.Any())
+            var dataToExport = ChkExportSelectedOnly.Checked ? ResultsList.GetExportLines(LstUnhashed.SelectedIndices.Cast<int>()) : ResultsList.GetExportLines();
+            if (dataToExport.Any())
             {
                 using var saveFileDialog = new SaveFileDialog();
                 saveFileDialog.Filter = "Text Files (*.txt)|*.txt";
@@ -738,15 +997,50 @@ namespace NFSRaider
 
         private void BtnUpdateList_Click(object sender, EventArgs e)
         {
-            ChangedListBoxDataSource();
+            ChangedResultsSource();
         }
 
         private void LstUnhashed_KeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Control == true && e.KeyCode == System.Windows.Forms.Keys.C && LstUnhashed.SelectedItems.Count > 0)
+            if (LstUnhashed.SelectedIndices.Count <= 0)
+                return;
+
+            if (e.Control == true && e.KeyCode == System.Windows.Forms.Keys.C)
             {
-                var items = string.Join(Environment.NewLine, LstUnhashed.SelectedItems.Cast<string>());
-                Clipboard.SetData(DataFormats.StringFormat, items);
+                CopyToClipboard(ResultsList.GetExportLines(LstUnhashed.SelectedIndices.Cast<int>()));
+                return;
+            }
+
+            var row = LstUnhashed.FocusedItem?.Index ?? LstUnhashed.SelectedIndices[0];
+
+            if (row >= ResultsList.Rows.Count)
+                return;
+
+            switch (e.KeyCode)
+            {
+                case System.Windows.Forms.Keys.Right:
+                    if (ResultsList.Expand(row))
+                    {
+                        RefreshListRows(row, true);
+                        e.Handled = true;
+                    }
+                    break;
+                case System.Windows.Forms.Keys.Left:
+                    if (ResultsList.Collapse(row, out var headerRow))
+                    {
+                        RefreshListRows(headerRow, true);
+                        e.Handled = true;
+                    }
+                    break;
+                case System.Windows.Forms.Keys.Enter:
+                    if (ResultsList.Toggle(row))
+                    {
+                        RefreshListRows(row, true);
+                        e.Handled = true;
+                    }
+                    break;
+                default:
+                    break;
             }
         }
 
@@ -756,7 +1050,7 @@ namespace NFSRaider
                 return;
 
             BtnStartStop.Text = "Start";
-            ImportBruteforceConfigurationToolStripMenuItem.Enabled = true;
+            MenuImportConfigurationToolStripMenuItem.Enabled = true;
             MenuLoadUnresolvedHashesToolStripMenuItem.Enabled = true;
             BtnClear.Enabled = true;
             CreateMergedKeysFileToolStripMenuItem.Enabled = ChkUseMainKeys.Checked || ChkUseUserKeys.Checked;
@@ -789,6 +1083,8 @@ namespace NFSRaider
                     TxtFileSkipHashes.Enabled = true;
                     CboEndianness.Enabled = true;
                     CboForceHashListCase.Enabled = ChkUseMainKeys.Checked || ChkUseUserKeys.Checked || ChkUseMergedKeys.Checked;
+                    ChkKeepKeyFilesLoaded.Enabled = ChkUseMainKeys.Checked || ChkUseUserKeys.Checked || ChkUseMergedKeys.Checked;
+                    BtnReloadKeyFiles.Enabled = ChkKeepKeyFilesLoaded.Enabled && ChkKeepKeyFilesLoaded.Checked && KeysCache.IsLoaded;
                 }
                 else
                 {
@@ -801,6 +1097,8 @@ namespace NFSRaider
                     TxtFileSkipHashes.Enabled = false;
                     CboEndianness.Enabled = false;
                     CboForceHashListCase.Enabled = false;
+                    ChkKeepKeyFilesLoaded.Enabled = false;
+                    BtnReloadKeyFiles.Enabled = false;
                 }
             }
             else
@@ -829,6 +1127,8 @@ namespace NFSRaider
                     CboEndianness.Enabled = true;
                     CboNumericBase.Enabled = true;
                     CboForceHashListCase.Enabled = ChkUseMainKeys.Checked || ChkUseUserKeys.Checked || ChkUseMergedKeys.Checked;
+                    ChkKeepKeyFilesLoaded.Enabled = ChkUseMainKeys.Checked || ChkUseUserKeys.Checked || ChkUseMergedKeys.Checked;
+                    BtnReloadKeyFiles.Enabled = ChkKeepKeyFilesLoaded.Enabled && ChkKeepKeyFilesLoaded.Checked && KeysCache.IsLoaded;
 
                     BruteForceChecked();
                 }
@@ -841,6 +1141,8 @@ namespace NFSRaider
                     CboEndianness.Enabled = false;
                     CboNumericBase.Enabled = false;
                     CboForceHashListCase.Enabled = false;
+                    ChkKeepKeyFilesLoaded.Enabled = false;
+                    BtnReloadKeyFiles.Enabled = false;
                 }
             }
         }
@@ -867,7 +1169,7 @@ namespace NFSRaider
         {
             BtnStartStop.Text = "Stop";
 
-            ImportBruteforceConfigurationToolStripMenuItem.Enabled = false;
+            MenuImportConfigurationToolStripMenuItem.Enabled = false;
             MenuLoadUnresolvedHashesToolStripMenuItem.Enabled = false;
             BtnLoadFile.Enabled = false;
             TxtFileStartOffset.Enabled = false;
@@ -892,13 +1194,16 @@ namespace NFSRaider
             CboHashTypes.Enabled = false;
             CboEndianness.Enabled = false;
             CboForceHashListCase.Enabled = false;
+            ChkKeepKeyFilesLoaded.Enabled = false;
+            BtnReloadKeyFiles.Enabled = false;
             CboRaiderMode.Enabled = false;
             CboNumericBase.Enabled = false;
         }
 
-        private void ImportBruteforceConfigurationToolStripMenuItem_Click(object sender, EventArgs e)
+        private void MenuImportConfigurationToolStripMenuItem_Click(object sender, EventArgs e)
         {
             using var fileDialog = new OpenFileDialog();
+            fileDialog.Filter = "JSON Files (*.json)|*.json|All Files (*.*)|*.*";
             if (fileDialog.ShowDialog() == DialogResult.OK)
             {
                 try
@@ -914,6 +1219,11 @@ namespace NFSRaider
                         if (importedData == null)
                             return;
 
+                        if (ImportedConfigurationReleasesKeysCache(importedData) &&
+                            MessageBox.Show($"The imported configuration changes the key files options, so the key files kept in memory will be released and read again on the next run.{Environment.NewLine}Do you want to continue?",
+                            "Import configuration", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK)
+                            return;
+
                         NumericMinVariations.Value = GetValidValue(NumericMinVariations, importedData.MinVariations);
                         NumericMaxVariations.Value = GetValidValue(NumericMaxVariations, importedData.MaxVariations);
                         NumericProcessorsCount.Value = GetValidValue(NumericProcessorsCount, importedData.ProcessorsCount);
@@ -922,9 +1232,19 @@ namespace NFSRaider
                         CboEndianness.SelectedIndex = GetValidIndex(CboEndianness, importedData.Endianess);
                         CboHashTypes.SelectedIndex = GetValidIndex(CboHashTypes, importedData.HashType);
                         ChkTryToBruteforce.Checked = importedData.TryToBruteforce ?? ChkTryToBruteforce.Checked;
-                        ChkUseMainKeys.Checked = importedData.UseMainKeys ?? ChkUseMainKeys.Checked;
-                        ChkUseUserKeys.Checked = importedData.UseUserKeys ?? ChkUseUserKeys.Checked;
-                        ChkUseMergedKeys.Checked = importedData.UseMergedKeys ?? ChkUseMergedKeys.Checked;
+                        _isImportingConfiguration = true;
+
+                        try
+                        {
+                            ChkUseMainKeys.Checked = importedData.UseMainKeys ?? ChkUseMainKeys.Checked;
+                            ChkUseUserKeys.Checked = importedData.UseUserKeys ?? ChkUseUserKeys.Checked;
+                            ChkUseMergedKeys.Checked = importedData.UseMergedKeys ?? ChkUseMergedKeys.Checked;
+                            ChkKeepKeyFilesLoaded.Checked = importedData.KeepKeyFilesLoaded ?? ChkKeepKeyFilesLoaded.Checked;
+                        }
+                        finally
+                        {
+                            _isImportingConfiguration = false;
+                        }
                         CboForceHashListCase.SelectedIndex = GetValidIndex(CboForceHashListCase, importedData.ForceHashListCase);
 
                         CboRaiderMode.SelectedIndex = GetValidIndex(CboRaiderMode, importedData.RaiderMode);
@@ -939,6 +1259,18 @@ namespace NFSRaider
                             else
                                 SetStatus($"File from the imported configuration was not found: {importedData.FilePath}");
                         }
+
+                        if (!string.IsNullOrWhiteSpace(importedData.FileStartOffset))
+                            TxtFileStartOffset.Text = importedData.FileStartOffset;
+
+                        if (!string.IsNullOrWhiteSpace(importedData.FileEndOffset))
+                            TxtFileEndOffset.Text = importedData.FileEndOffset;
+
+                        if (!string.IsNullOrWhiteSpace(importedData.FileReadHashes))
+                            TxtFileReadHashes.Text = importedData.FileReadHashes;
+
+                        if (!string.IsNullOrWhiteSpace(importedData.FileSkipHashes))
+                            TxtFileSkipHashes.Text = importedData.FileSkipHashes;
 
                         if (!string.IsNullOrWhiteSpace(importedData.Prefixes))
                             TxtPrefixes.Text = importedData.Prefixes;
@@ -965,6 +1297,17 @@ namespace NFSRaider
             }
         }
 
+        private bool ImportedConfigurationReleasesKeysCache(RaiderConfiguration importedData)
+        {
+            if (!ChkKeepKeyFilesLoaded.Checked || !KeysCache.IsLoaded)
+                return false;
+
+            return !(importedData.KeepKeyFilesLoaded ?? true) ||
+                (importedData.UseMainKeys ?? ChkUseMainKeys.Checked) != ChkUseMainKeys.Checked ||
+                (importedData.UseUserKeys ?? ChkUseUserKeys.Checked) != ChkUseUserKeys.Checked ||
+                (importedData.UseMergedKeys ?? ChkUseMergedKeys.Checked) != ChkUseMergedKeys.Checked;
+        }
+
         private static decimal GetValidValue(NumericUpDown numeric, decimal? value)
         {
             return Math.Clamp(value ?? numeric.Value, numeric.Minimum, numeric.Maximum);
@@ -975,9 +1318,9 @@ namespace NFSRaider
             return index >= 0 && index < comboBox.Items.Count ? index.Value : comboBox.SelectedIndex;
         }
 
-        private void MenuExportBruteforceConfigurationToolStripMenuItem_Click(object sender, EventArgs e)
+        private void MenuExportConfigurationToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            var fields = new string[] { TxtPrefixes.Text, TxtSuffixes.Text, TxtWordsBetweenVariations.Text, TxtVariations.Text, TxtLoadFromText.Text };
+            var fields = new string[] { TxtPrefixes.Text, TxtSuffixes.Text, TxtWordsBetweenVariations.Text, TxtVariations.Text, TxtLoadFromText.Text, FilePath };
             if (!fields.All(t => string.IsNullOrEmpty(t)))
             {
                 var dataToExport = new RaiderConfiguration
@@ -998,16 +1341,21 @@ namespace NFSRaider
                     UseMainKeys = ChkUseMainKeys.Checked,
                     UseUserKeys = ChkUseUserKeys.Checked,
                     UseMergedKeys = ChkUseMergedKeys.Checked,
+                    KeepKeyFilesLoaded = ChkKeepKeyFilesLoaded.Checked,
                     ForceHashListCase = CboForceHashListCase.SelectedIndex,
                     LoadOptionsTab = TabLoadOptions.SelectedIndex,
                     RaiderMode = CboRaiderMode.SelectedIndex,
                     FilePath = FilePath,
+                    FileStartOffset = TxtFileStartOffset.Text,
+                    FileEndOffset = TxtFileEndOffset.Text,
+                    FileReadHashes = TxtFileReadHashes.Text,
+                    FileSkipHashes = TxtFileSkipHashes.Text,
                 };
 
                 var dataToExportJson = JsonSerializer.Serialize(dataToExport);
 
                 using var saveFileDialog = new SaveFileDialog();
-                saveFileDialog.Filter = "Text Files (*.json)|*.json";
+                saveFileDialog.Filter = "JSON Files (*.json)|*.json";
                 saveFileDialog.DefaultExt = "json";
                 saveFileDialog.AddExtension = true;
 
@@ -1015,7 +1363,7 @@ namespace NFSRaider
                 {
                     File.WriteAllText(saveFileDialog.FileName, dataToExportJson);
 
-                    if (MessageBox.Show($"List exported to file:{Environment.NewLine}{Path.GetFileName(saveFileDialog.FileName)}{Environment.NewLine}Do you want to open it?",
+                    if (MessageBox.Show($"Configuration exported to file:{Environment.NewLine}{Path.GetFileName(saveFileDialog.FileName)}{Environment.NewLine}Do you want to open it?",
                         "Success", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                     {
                         Process.Start(new ProcessStartInfo
@@ -1040,7 +1388,7 @@ namespace NFSRaider
             var defaultNumericBaseValues = Numeric.Bases[defaultNumericBase];
             var leadingZeroes = HashFactory.IsHash64 ? defaultNumericBaseValues.L64 : defaultNumericBaseValues.L32;
 
-            var buildKeys = new BuildKeys(HashFactory, CaseFactory, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, NumericProcessorsCount.Value);
+            var buildKeys = new BuildKeys(HashFactory, CaseFactory, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, NumericProcessorsCount.Value, ActiveKeysCache);
             var unresolvedKeys = buildKeys.GetUnresolvedKeys()
                 .Where(k => !defaultValues.Contains(k.Key))
                 .Select(k => "0x" + k.Key.ToBaseString(defaultNumericBaseValues.Base).PadLeft(leadingZeroes, '0'))

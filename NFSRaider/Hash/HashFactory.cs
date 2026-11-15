@@ -7,6 +7,7 @@ namespace NFSRaider.Hash
     public abstract class HashFactory
     {
         public abstract bool IsHash64 { get; }
+        public abstract HashType HashType { get; }
 
         public abstract ulong Hash(string stringToHash);
 

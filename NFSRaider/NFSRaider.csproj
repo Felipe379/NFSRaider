@@ -4,6 +4,7 @@
     <TargetFramework>$(DotNetVersion)-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <TieredPGO>true</TieredPGO>
+    <ApplicationIcon>Resources\icon.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <Content Include="Keys\**\*.txt">

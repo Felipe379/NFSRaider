@@ -18,9 +18,14 @@
         public bool? UseMainKeys { get; set; }
         public bool? UseUserKeys { get; set; }
         public bool? UseMergedKeys { get; set; }
+        public bool? KeepKeyFilesLoaded { get; set; }
         public int? ForceHashListCase { get; set; }
         public int? LoadOptionsTab { get; set; }
         public int? RaiderMode { get; set; }
         public string FilePath { get; set; }
+        public string FileStartOffset { get; set; }
+        public string FileEndOffset { get; set; }
+        public string FileReadHashes { get; set; }
+        public string FileSkipHashes { get; set; }
     }
 }

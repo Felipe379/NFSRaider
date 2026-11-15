@@ -1,4 +1,5 @@
-﻿using NFSRaider.Hash;
+﻿using NFSRaider.Enums;
+using NFSRaider.Hash;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -28,7 +29,7 @@ namespace NFSRaider.Raider
             foreach (var hashString in arrayFromFile)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                results.Add(new RaiderResult() { Hash = HashFactory.Hash(hashString), Value = hashString, IsKnown = true, IsHash64 = HashFactory.IsHash64 });
+                results.Add(new RaiderResult() { Hash = HashFactory.Hash(hashString), Value = hashString, Status = HashStatus.Known, HashType = HashFactory.HashType });
             }
         }
 

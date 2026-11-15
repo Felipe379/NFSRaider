@@ -23,10 +23,11 @@ namespace NFSRaider.Keys
         private readonly bool _useUserKeys;
         private readonly bool _useMergedKeysFile;
         private readonly int _processorCount;
+        private readonly KeysCache _keysCache;
 
         private static readonly string MergedKeysFile = Path.Combine(GetDirectory(typeof(BuildKeys)), "Keys.txt");
 
-        public BuildKeys(HashFactory hashFactory, CaseFactory caseFactory, bool useMainKeys, bool useUserKeys, bool useMergedKeysFile, decimal processorCount)
+        public BuildKeys(HashFactory hashFactory, CaseFactory caseFactory, bool useMainKeys, bool useUserKeys, bool useMergedKeysFile, decimal processorCount, KeysCache keysCache = null)
         {
             _hashFactory = hashFactory;
             _caseFactory = caseFactory;
@@ -34,6 +35,7 @@ namespace NFSRaider.Keys
             _useUserKeys = useUserKeys;
             _useMergedKeysFile = useMergedKeysFile;
             _processorCount = Convert.ToInt32(processorCount);
+            _keysCache = keysCache;
         }
 
         public override HashSet<string> GetKeys(Game? gameFilter = null, CancellationToken cancellationToken = default)
@@ -50,12 +52,20 @@ namespace NFSRaider.Keys
             return keys;
         }
 
-        public Dictionary<ulong, string> GetUnresolvedKeys(Game? gameFilter = null, CancellationToken cancellationToken = default)
+        public Dictionary<ulong, List<(string Value, string KnownStart)>> GetUnresolvedKeys(Game? gameFilter = null, CancellationToken cancellationToken = default)
         {
-            var unresolvedKeys = new BuildUnresolvedKeys().GetKeys(gameFilter, cancellationToken);
+            var unresolvedKeys = _keysCache != null && _keysCache.IsLoaded && _keysCache.GameFilter == gameFilter
+                ? _keysCache.UnresolvedKeys
+                : new BuildUnresolvedKeys().GetKeys(gameFilter, cancellationToken);
+
+            return ParseUnresolvedKeys(unresolvedKeys);
+        }
+
+        private Dictionary<ulong, List<(string Value, string KnownStart)>> ParseUnresolvedKeys(HashSet<string> unresolvedKeys)
+        {
             const int defaultNumericBase = 16;
 
-            var hashes = new Dictionary<ulong, HashSet<string>>(unresolvedKeys.Count);
+            var hashes = new Dictionary<ulong, List<(string Value, string KnownStart)>>(unresolvedKeys.Count);
 
             string hash, metadata, key;
             int len, i, start, fieldIndex;
@@ -68,18 +78,21 @@ namespace NFSRaider.Keys
                 if (string.IsNullOrEmpty(valueString))
                     valueString = RaiderConsts.HashUnresolved;
 
+                var knownStart = valueString == RaiderConsts.HashUnresolved ? null : valueString;
+
                 if (string.IsNullOrWhiteSpace(metadataString))
                     metadataString = RaiderConsts.HashUnresolvedEmptyMetadata;
 
                 valueString = $"{valueString} ({metadataString})";
 
-                if (!hashes.TryGetValue(hashKey, out var set))
+                if (!hashes.TryGetValue(hashKey, out var list))
                 {
-                    set = new HashSet<string>();
-                    hashes.Add(hashKey, set);
+                    list = new List<(string Value, string KnownStart)>();
+                    hashes.Add(hashKey, list);
                 }
 
-                set.Add(valueString);
+                if (!list.Exists(c => c.Value == valueString))
+                    list.Add((valueString, knownStart));
             }
 
             foreach (var unresolvedKey in unresolvedKeys)
@@ -144,32 +157,87 @@ namespace NFSRaider.Keys
                 AddHashes(hash, key, metadata);
             }
 
-            return hashes.ToDictionary(c => c.Key, c => string.Join(" / ", c.Value));
+            return hashes;
         }
 
 
-        public void GetKeyValue(HashSet<ulong> targets, Dictionary<ulong, string> keyValuePairs, Game? gameFilter = null, CancellationToken cancellationToken = default)
+        public void GetKeyValue(HashSet<ulong> targets, Dictionary<ulong, List<string>> keyValuePairs, Dictionary<ulong, List<(string Value, string KnownStart)>> unresolvedKeyValuePairs,
+            Game? gameFilter = null, CancellationToken cancellationToken = default)
         {
-            var unresolvedKeys = GetUnresolvedKeys(gameFilter, cancellationToken);
-            var keys = _useMergedKeysFile
-                ? UseMergedKeysFile()
-                : GetKeys(gameFilter, cancellationToken);
-            GC.Collect();
+            HashSet<string> unresolvedKeys;
+            IEnumerable<string> keys;
 
-            ResolveKeys(keys, unresolvedKeys, _hashFactory, _caseFactory, targets, keyValuePairs, cancellationToken);
-        }
-
-        public static void ResolveKeys(IEnumerable<string> keys, Dictionary<ulong, string> unresolvedKeys, HashFactory hashFactory, CaseFactory caseFactory,
-            HashSet<ulong> targets, Dictionary<ulong, string> keyValuePairs, CancellationToken cancellationToken = default)
-        {
-            foreach (var unresolvedKey in unresolvedKeys)
+            if (_keysCache != null && _keysCache.Matches(_useMainKeys, _useUserKeys, _useMergedKeysFile, gameFilter))
             {
-                if (targets.Contains(unresolvedKey.Key))
-                    keyValuePairs[unresolvedKey.Key] = unresolvedKey.Value;
+                unresolvedKeys = _keysCache.UnresolvedKeys;
+                keys = _keysCache.Keys;
+            }
+            else
+            {
+                if (_keysCache?.IsLoaded == true)
+                {
+                    _keysCache.Clear();
+                    GC.Collect();
+                }
+
+                unresolvedKeys = new BuildUnresolvedKeys().GetKeys(gameFilter, cancellationToken);
+                var loadedKeys = _useMergedKeysFile
+                    ? UseMergedKeysFile()
+                    : GetKeys(gameFilter, cancellationToken);
+
+                if (_keysCache != null)
+                {
+                    var cachedKeys = loadedKeys.ToArray();
+                    _keysCache.Store(cachedKeys, unresolvedKeys, _useMainKeys, _useUserKeys, _useMergedKeysFile, gameFilter);
+                    keys = cachedKeys;
+                }
+                else
+                {
+                    keys = loadedKeys;
+                }
+
+                GC.Collect();
             }
 
-            var collisions = new HashSet<string>();
+            foreach (var unresolvedKey in ParseUnresolvedKeys(unresolvedKeys))
+            {
+                if (targets.Contains(unresolvedKey.Key))
+                    unresolvedKeyValuePairs[unresolvedKey.Key] = unresolvedKey.Value;
+            }
+
+            ResolveKeys(keys, _hashFactory, _caseFactory, targets, keyValuePairs, cancellationToken);
+        }
+
+        public static void AddResults(List<RaiderResult> results, IEnumerable<ulong> hashes, Dictionary<ulong, List<string>> keyValuePairs,
+            Dictionary<ulong, List<(string Value, string KnownStart)>> unresolvedKeyValuePairs, HashType hashType, bool completed)
+        {
+            foreach (var hash in hashes)
+            {
+                var isUnresolved = unresolvedKeyValuePairs.TryGetValue(hash, out var unresolvedValues);
+                var isKnown = keyValuePairs.TryGetValue(hash, out var values);
+
+                if (isUnresolved)
+                {
+                    foreach (var unresolved in unresolvedValues)
+                        results.Add(new RaiderResult { Hash = hash, Value = unresolved.Value, KnownStart = unresolved.KnownStart, Status = HashStatus.Unresolved, HashType = hashType });
+                }
+
+                if (isKnown)
+                {
+                    foreach (var value in values)
+                        results.Add(new RaiderResult { Hash = hash, Value = value, Status = HashStatus.Known, HashType = hashType });
+                }
+
+                if (!isUnresolved && !isKnown && completed)
+                    results.Add(new RaiderResult { Hash = hash, Value = RaiderConsts.HashUnknown, Status = HashStatus.Unknown, HashType = hashType });
+            }
+        }
+
+        public static void ResolveKeys(IEnumerable<string> keys, HashFactory hashFactory, CaseFactory caseFactory,
+            HashSet<ulong> targets, Dictionary<ulong, List<string>> keyValuePairs, CancellationToken cancellationToken = default)
+        {
             var keepCase = caseFactory is KeepCase;
+            var foundValues = new Dictionary<ulong, HashSet<string>>();
             ulong currentHexValue;
 
             void ResolveLine(string line)
@@ -181,41 +249,31 @@ namespace NFSRaider.Keys
                 if (!targets.Contains(currentHexValue))
                     return;
 
-                if (keyValuePairs.TryGetValue(currentHexValue, out var existing))
+                if (keyValuePairs.TryGetValue(currentHexValue, out var values))
                 {
-                    if (existing != line && !string.IsNullOrWhiteSpace(line))
+                    if (!string.IsNullOrWhiteSpace(line) && foundValues[currentHexValue].Add(line))
                     {
-                        collisions.Add(line);
+                        values.Add(line);
                     }
                 }
                 else
                 {
-                    keyValuePairs.Add(currentHexValue, line);
+                    keyValuePairs.Add(currentHexValue, new List<string> { line });
+                    foundValues.Add(currentHexValue, new HashSet<string> { line });
                 }
             }
 
-            try
+            foreach (var key in keys)
             {
-                foreach (var key in keys)
+                if (keepCase)
                 {
-                    if (keepCase)
-                    {
-                        ResolveLine(key);
-                        continue;
-                    }
-
-                    foreach (var line in caseFactory.ChangeCase(key))
-                    {
-                        ResolveLine(line);
-                    }
+                    ResolveLine(key);
+                    continue;
                 }
-            }
-            finally
-            {
-                foreach (var collision in collisions)
+
+                foreach (var line in caseFactory.ChangeCase(key))
                 {
-                    currentHexValue = hashFactory.Hash(collision);
-                    keyValuePairs[currentHexValue] += " / " + collision;
+                    ResolveLine(line);
                 }
             }
         }

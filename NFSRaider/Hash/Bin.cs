@@ -1,4 +1,5 @@
-﻿using System;
+﻿using NFSRaider.Enums;
+using System;
 using System.Text;
 
 namespace NFSRaider.Hash
@@ -9,6 +10,8 @@ namespace NFSRaider.Hash
         public const uint InverseMultiplier = 0x3E0F83E1;
 
         public override bool IsHash64 => false;
+
+        public override HashType HashType => HashType.Bin;
 
         public override ulong Hash(string stringToHash)
         {

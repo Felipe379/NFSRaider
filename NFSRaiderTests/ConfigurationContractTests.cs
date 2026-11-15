@@ -28,11 +28,6 @@ namespace NFSRaiderTests
             new object[] { CaseOptions.Uppercase, 1 },
             new object[] { CaseOptions.Lowercase, 2 },
             new object[] { CaseOptions.All, 3 },
-            new object[] { OrderOptions.None, 0 },
-            new object[] { OrderOptions.HashAsc, 1 },
-            new object[] { OrderOptions.HashDesc, 2 },
-            new object[] { OrderOptions.StringAsc, 3 },
-            new object[] { OrderOptions.StringDesc, 4 },
         };
 
         [Fact]
@@ -42,7 +37,8 @@ namespace NFSRaiderTests
             {
                 "Prefixes", "Suffixes", "WordsBetweenVariations", "Variations", "LoadedFromText", "MinVariations",
                 "MaxVariations", "ProcessorsCount", "WithRepetition", "NumericBase", "HashType", "Endianess",
-                "TryToBruteforce", "UseMainKeys", "UseUserKeys", "UseMergedKeys", "ForceHashListCase", "LoadOptionsTab", "RaiderMode", "FilePath",
+                "TryToBruteforce", "UseMainKeys", "UseUserKeys", "UseMergedKeys", "KeepKeyFilesLoaded", "ForceHashListCase", "LoadOptionsTab", "RaiderMode", "FilePath",
+                "FileStartOffset", "FileEndOffset", "FileReadHashes", "FileSkipHashes",
             };
 
             using var json = JsonDocument.Parse(JsonSerializer.Serialize(new RaiderConfiguration()));

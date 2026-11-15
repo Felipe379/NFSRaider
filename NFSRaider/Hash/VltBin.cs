@@ -1,4 +1,5 @@
-﻿using System;
+﻿using NFSRaider.Enums;
+using System;
 using System.Text;
 
 namespace NFSRaider.Hash
@@ -6,6 +7,7 @@ namespace NFSRaider.Hash
     public class VltBin : HashFactory
     {
         public override bool IsHash64 => false;
+        public override HashType HashType => HashType.VltBin;
 
         public override ulong Hash(string stringToHash)
         {

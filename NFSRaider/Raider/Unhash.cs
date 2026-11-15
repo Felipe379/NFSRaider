@@ -1,5 +1,4 @@
 ﻿using NFSRaider.Case;
-using NFSRaider.Consts;
 using NFSRaider.Enums;
 using NFSRaider.Hash;
 using NFSRaider.Helpers;
@@ -35,6 +34,7 @@ namespace NFSRaider.Raider
         private bool CheckUserKeys { get; }
         private bool CheckMergedKeys { get; }
         private bool TryBruteForce { get; }
+        private KeysCache KeysCache { get; }
 
         private HashSet<ulong> Hashes { get; set; } = new HashSet<ulong>();
         private List<RaiderResult> Results { get; set; } = new List<RaiderResult>();
@@ -49,7 +49,7 @@ namespace NFSRaider.Raider
         public Unhash(
             IRaiderSender sender, HashFactory hashFactory, CaseFactory caseFactory, GenerateOption generateOption, Endianness endianness, string txtHashes, int numericBase,
             bool checkMainKeys, bool checkUserKeys, bool checkMergedKeys, bool tryBruteForce, string prefixes, string suffixes, string variations, string wordsBetweenVariations,
-            decimal minVariations, decimal maxVariations, decimal processorCount)
+            decimal minVariations, decimal maxVariations, decimal processorCount, KeysCache keysCache = null)
         {
             Sender = sender;
             HashFactory = hashFactory;
@@ -73,6 +73,7 @@ namespace NFSRaider.Raider
             CheckUserKeys = checkUserKeys;
             CheckMergedKeys = checkMergedKeys;
             TryBruteForce = tryBruteForce;
+            KeysCache = keysCache;
 
             InitializeVariatons(variations.SplitBy(ListSeparators, '\\'));
         }
@@ -294,25 +295,19 @@ namespace NFSRaider.Raider
 
         private void CheckKeysFiles(CancellationToken cancellationToken)
         {
-            var allParts = new Dictionary<ulong, string>();
+            var allParts = new Dictionary<ulong, List<string>>();
+            var unresolvedParts = new Dictionary<ulong, List<(string Value, string KnownStart)>>();
             var completed = false;
 
             try
             {
-                new BuildKeys(HashFactory, CaseFactory, CheckMainKeys, CheckUserKeys, CheckMergedKeys, ProcessorCount).GetKeyValue(Hashes, allParts, cancellationToken: cancellationToken);
+                new BuildKeys(HashFactory, CaseFactory, CheckMainKeys, CheckUserKeys, CheckMergedKeys, ProcessorCount, KeysCache).GetKeyValue(Hashes, allParts, unresolvedParts, cancellationToken: cancellationToken);
                 completed = true;
             }
             finally
             {
                 var results = new List<RaiderResult>();
-
-                foreach (var hash in Hashes)
-                {
-                    if (allParts.TryGetValue(hash, out var result))
-                        results.Add(new RaiderResult { Hash = hash, Value = result, IsKnown = true, IsHash64 = HashFactory.IsHash64 });
-                    else if (completed)
-                        results.Add(new RaiderResult { Hash = hash, Value = RaiderConsts.HashUnknown, IsKnown = false, IsHash64 = HashFactory.IsHash64 });
-                }
+                BuildKeys.AddResults(results, Hashes, allParts, unresolvedParts, HashFactory.HashType, completed);
 
                 Sender.UpdateFormDuringBruteforce(results);
             }
@@ -413,7 +408,7 @@ namespace NFSRaider.Raider
         {
             lock (LockResults)
             {
-                Results.Add(new RaiderResult { Hash = hash, Value = value, IsKnown = true, IsHash64 = HashFactory.IsHash64 });
+                Results.Add(new RaiderResult { Hash = hash, Value = value, Status = HashStatus.Known, HashType = HashFactory.HashType });
             }
         }
 

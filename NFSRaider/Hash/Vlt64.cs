@@ -1,4 +1,5 @@
-﻿using System;
+﻿using NFSRaider.Enums;
+using System;
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -11,6 +12,8 @@ namespace NFSRaider.Hash
         private const ulong GoldenRatio = 0x9e3779b97f4a7c13;
 
         public override bool IsHash64 => true;
+
+        public override HashType HashType => HashType.Vlt64;
 
         public override ulong Hash(string stringToHash)
         {

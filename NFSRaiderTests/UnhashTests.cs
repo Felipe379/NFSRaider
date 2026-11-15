@@ -121,7 +121,7 @@ namespace NFSRaiderTests
             Assert.Contains(sender.Messages, m => m.Text == $"{targets.Count} unique hashes identified");
             Assert.All(sender.Results, r =>
             {
-                Assert.True(r.IsKnown);
+                Assert.Equal(HashStatus.Known, r.Status);
                 Assert.Equal(hashType == HashType.Vlt64, r.IsHash64);
             });
         }

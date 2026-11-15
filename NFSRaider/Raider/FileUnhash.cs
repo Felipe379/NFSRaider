@@ -1,5 +1,4 @@
-﻿using NFSRaider.Consts;
-using NFSRaider.Enums;
+﻿using NFSRaider.Enums;
 using NFSRaider.Hash;
 using NFSRaider.Helpers;
 using NFSRaider.Keys;
@@ -60,23 +59,18 @@ namespace NFSRaider.Raider
             var targets = hashes.ToHashSet();
             Sender.GenericMessageBoxDuringBruteForce("Info", $"{targets.Count} unique hashes identified");
 
-            var allKeys = new Dictionary<ulong, string>();
+            var allKeys = new Dictionary<ulong, List<string>>();
+            var unresolvedKeys = new Dictionary<ulong, List<(string Value, string KnownStart)>>();
             var completed = false;
 
             try
             {
-                BuildKeys.GetKeyValue(targets, allKeys, cancellationToken: cancellationToken);
+                BuildKeys.GetKeyValue(targets, allKeys, unresolvedKeys, cancellationToken: cancellationToken);
                 completed = true;
             }
             finally
             {
-                foreach (var hash in hashes)
-                {
-                    if (allKeys.TryGetValue(hash, out var result))
-                        results.Add(new RaiderResult() { Hash = hash, Value = result, IsKnown = true, IsHash64 = HashFactory.IsHash64 });
-                    else if (completed)
-                        results.Add(new RaiderResult() { Hash = hash, Value = RaiderConsts.HashUnknown, IsKnown = false, IsHash64 = HashFactory.IsHash64 });
-                }
+                BuildKeys.AddResults(results, hashes, allKeys, unresolvedKeys, HashFactory.HashType, completed);
             }
         }
 

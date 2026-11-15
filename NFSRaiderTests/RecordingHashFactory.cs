@@ -12,6 +12,8 @@ namespace NFSRaiderTests
 
         public override bool IsHash64 => HashFactory.IsHash64;
 
+        public override HashType HashType => HashFactory.HashType;
+
         public override ulong Hash(string stringToHash)
         {
             HashedValues.Enqueue(stringToHash);

@@ -1,10 +1,15 @@
-﻿namespace NFSRaider
+﻿using NFSRaider.Enums;
+
+namespace NFSRaider
 {
-    public class RaiderResult
+    public struct RaiderResult
     {
         public ulong Hash { get; set; }
         public string Value { get; set; }
-        public bool IsKnown { get; set; }
-        public bool IsHash64 { get; set; }
+        public HashStatus Status { get; set; }
+        public string KnownStart { get; set; }
+        public HashType HashType { get; set; }
+
+        public bool IsHash64 => HashType == HashType.Vlt64;
     }
 }
