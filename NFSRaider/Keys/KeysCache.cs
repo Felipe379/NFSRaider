@@ -6,7 +6,7 @@ namespace NFSRaider.Keys
     public class KeysCache
     {
         public string[] Keys { get; private set; }
-        public HashSet<string> UnresolvedKeys { get; private set; }
+        public List<RaiderResult> UnresolvedKeys { get; private set; }
         public bool UseMainKeys { get; private set; }
         public bool UseUserKeys { get; private set; }
         public bool UseMergedKeysFile { get; private set; }
@@ -14,7 +14,7 @@ namespace NFSRaider.Keys
 
         public bool IsLoaded => Keys != null && UnresolvedKeys != null;
 
-        public void Store(string[] keys, HashSet<string> unresolvedKeys, bool useMainKeys, bool useUserKeys, bool useMergedKeysFile, Game? gameFilter)
+        public void Store(string[] keys, List<RaiderResult> unresolvedKeys, bool useMainKeys, bool useUserKeys, bool useMergedKeysFile, Game? gameFilter)
         {
             Keys = keys;
             UnresolvedKeys = unresolvedKeys;

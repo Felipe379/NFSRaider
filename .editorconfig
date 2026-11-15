@@ -16,5 +16,6 @@ indent_size = 2
 trim_trailing_whitespace = false
 
 [*.txt]
+charset = utf-8-bom
 trim_trailing_whitespace = false
 insert_final_newline = true

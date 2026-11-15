@@ -296,7 +296,7 @@ namespace NFSRaider.Raider
         private void CheckKeysFiles(CancellationToken cancellationToken)
         {
             var allParts = new Dictionary<ulong, List<string>>();
-            var unresolvedParts = new Dictionary<ulong, List<(string Value, string KnownStart)>>();
+            var unresolvedParts = new Dictionary<ulong, List<RaiderResult>>();
             var completed = false;
 
             try

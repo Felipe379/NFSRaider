@@ -60,7 +60,7 @@ namespace NFSRaider.Raider
             Sender.GenericMessageBoxDuringBruteForce("Info", $"{targets.Count} unique hashes identified");
 
             var allKeys = new Dictionary<ulong, List<string>>();
-            var unresolvedKeys = new Dictionary<ulong, List<(string Value, string KnownStart)>>();
+            var unresolvedKeys = new Dictionary<ulong, List<RaiderResult>>();
             var completed = false;
 
             try

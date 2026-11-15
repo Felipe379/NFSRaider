@@ -55,22 +55,10 @@
             LblPrefixes = new System.Windows.Forms.Label();
             LblSuffixes = new System.Windows.Forms.Label();
             LblVariations = new System.Windows.Forms.Label();
-            LblExportOptionsExportFormat = new System.Windows.Forms.Label();
-            TxtExportFormat = new System.Windows.Forms.TextBox();
-            GrpListOptions = new System.Windows.Forms.GroupBox();
-            ChkSeparateUnmatching = new System.Windows.Forms.CheckBox();
-            CboNumericBaseLst = new System.Windows.Forms.ComboBox();
-            BtnResetFormat = new System.Windows.Forms.Button();
-            ChkExportSelectedOnly = new System.Windows.Forms.CheckBox();
-            ChkReverseHashes = new System.Windows.Forms.CheckBox();
-            ChkIgnoreRepeatedStrings = new System.Windows.Forms.CheckBox();
-            BtnUpdateList = new System.Windows.Forms.Button();
-            BtnExportHashes = new System.Windows.Forms.Button();
-            ChkGroupByHashes = new System.Windows.Forms.CheckBox();
             BtnStartStop = new System.Windows.Forms.Button();
             BtnClear = new System.Windows.Forms.Button();
             ChkUseMainKeys = new System.Windows.Forms.CheckBox();
-            GrpStats = new System.Windows.Forms.GroupBox();
+            GrpStatistics = new System.Windows.Forms.GroupBox();
             LblUnresolvedHashes = new System.Windows.Forms.Label();
             LblTextUnresolvedHashes = new System.Windows.Forms.Label();
             LblTotalHashes = new System.Windows.Forms.Label();
@@ -79,6 +67,8 @@
             LblTextKnownHashes = new System.Windows.Forms.Label();
             LblTextUnknownHashes = new System.Windows.Forms.Label();
             LblTextTotalHashes = new System.Windows.Forms.Label();
+            LblTextCollidingStrings = new System.Windows.Forms.Label();
+            LblCollidingStrings = new System.Windows.Forms.Label();
             GrpBruteforceOptions = new System.Windows.Forms.GroupBox();
             NumericProcessorsCount = new System.Windows.Forms.NumericUpDown();
             LblBruteforceOptionsProcessors = new System.Windows.Forms.Label();
@@ -101,25 +91,25 @@
             ChkUseMergedKeys = new System.Windows.Forms.CheckBox();
             ChkKeepKeyFilesLoaded = new System.Windows.Forms.CheckBox();
             BtnReloadKeyFiles = new System.Windows.Forms.Button();
-            BtnSearchAll = new System.Windows.Forms.Button();
             CboRaiderMode = new System.Windows.Forms.ComboBox();
+            BtnSearchAll = new System.Windows.Forms.Button();
             ChkCaseSensitive = new System.Windows.Forms.CheckBox();
             menuStrip1 = new System.Windows.Forms.MenuStrip();
             fileToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             CreateMergedKeysFileToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            MenuLoadResultsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             FileToolStripSeparator1 = new System.Windows.Forms.ToolStripSeparator();
+            FileToolStripSeparator2 = new System.Windows.Forms.ToolStripSeparator();
             MenuImportConfigurationToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             MenuExportConfigurationToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             MenuLoadUnresolvedHashesToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             GrpKeyFilesOptions = new System.Windows.Forms.GroupBox();
-            ChkIgnoreUnmatching = new System.Windows.Forms.CheckBox();
             GrpLoadOptions.SuspendLayout();
             TabLoadOptions.SuspendLayout();
             TabPageFromFile.SuspendLayout();
             TabPageFromText.SuspendLayout();
             GrpHashingOptions.SuspendLayout();
-            GrpListOptions.SuspendLayout();
-            GrpStats.SuspendLayout();
+            GrpStatistics.SuspendLayout();
             GrpBruteforceOptions.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)NumericProcessorsCount).BeginInit();
             ((System.ComponentModel.ISupportInitialize)NumericMaxVariations).BeginInit();
@@ -135,7 +125,7 @@
             LstUnhashed.Location = new System.Drawing.Point(14, 89);
             LstUnhashed.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             LstUnhashed.Name = "LstUnhashed";
-            LstUnhashed.Size = new System.Drawing.Size(343, 379);
+            LstUnhashed.Size = new System.Drawing.Size(456, 598);
             LstUnhashed.TabIndex = 5;
             LstUnhashed.UseCompatibleStateImageBehavior = false;
             LstUnhashed.View = System.Windows.Forms.View.Details;
@@ -164,18 +154,18 @@
             TxtLoadFromText.Multiline = true;
             TxtLoadFromText.Name = "TxtLoadFromText";
             TxtLoadFromText.ScrollBars = System.Windows.Forms.ScrollBars.Both;
-            TxtLoadFromText.Size = new System.Drawing.Size(298, 304);
+            TxtLoadFromText.Size = new System.Drawing.Size(182, 259);
             TxtLoadFromText.TabIndex = 1;
             // 
             // GrpLoadOptions
             // 
             GrpLoadOptions.Controls.Add(TabLoadOptions);
-            GrpLoadOptions.Location = new System.Drawing.Point(364, 268);
+            GrpLoadOptions.Location = new System.Drawing.Point(478, 330);
             GrpLoadOptions.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             GrpLoadOptions.Name = "GrpLoadOptions";
             GrpLoadOptions.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            GrpLoadOptions.Size = new System.Drawing.Size(334, 402);
-            GrpLoadOptions.TabIndex = 16;
+            GrpLoadOptions.Size = new System.Drawing.Size(220, 357);
+            GrpLoadOptions.TabIndex = 15;
             GrpLoadOptions.TabStop = false;
             GrpLoadOptions.Text = "Load options";
             // 
@@ -187,7 +177,7 @@
             TabLoadOptions.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             TabLoadOptions.Name = "TabLoadOptions";
             TabLoadOptions.SelectedIndex = 0;
-            TabLoadOptions.Size = new System.Drawing.Size(320, 373);
+            TabLoadOptions.Size = new System.Drawing.Size(205, 328);
             TabLoadOptions.TabIndex = 0;
             TabLoadOptions.SelectedIndexChanged += TabLoadOptions_SelectedIndexChanged;
             // 
@@ -206,7 +196,7 @@
             TabPageFromFile.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             TabPageFromFile.Name = "TabPageFromFile";
             TabPageFromFile.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            TabPageFromFile.Size = new System.Drawing.Size(312, 345);
+            TabPageFromFile.Size = new System.Drawing.Size(197, 300);
             TabPageFromFile.TabIndex = 0;
             TabPageFromFile.Text = "File";
             TabPageFromFile.UseVisualStyleBackColor = true;
@@ -303,7 +293,7 @@
             TabPageFromText.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             TabPageFromText.Name = "TabPageFromText";
             TabPageFromText.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            TabPageFromText.Size = new System.Drawing.Size(312, 345);
+            TabPageFromText.Size = new System.Drawing.Size(197, 300);
             TabPageFromText.TabIndex = 1;
             TabPageFromText.Text = "Text";
             TabPageFromText.UseVisualStyleBackColor = true;
@@ -315,7 +305,7 @@
             CboNumericBase.Location = new System.Drawing.Point(7, 6);
             CboNumericBase.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             CboNumericBase.Name = "CboNumericBase";
-            CboNumericBase.Size = new System.Drawing.Size(298, 23);
+            CboNumericBase.Size = new System.Drawing.Size(182, 23);
             CboNumericBase.TabIndex = 0;
             CboNumericBase.SelectedIndexChanged += CboNumericBase_SelectedIndexChanged;
             // 
@@ -328,7 +318,7 @@
             GrpHashingOptions.Name = "GrpHashingOptions";
             GrpHashingOptions.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
             GrpHashingOptions.Size = new System.Drawing.Size(312, 53);
-            GrpHashingOptions.TabIndex = 19;
+            GrpHashingOptions.TabIndex = 18;
             GrpHashingOptions.TabStop = false;
             GrpHashingOptions.Text = "Hashing options";
             // 
@@ -367,7 +357,7 @@
             TxtPrefixes.Name = "TxtPrefixes";
             TxtPrefixes.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
             TxtPrefixes.Size = new System.Drawing.Size(175, 204);
-            TxtPrefixes.TabIndex = 11;
+            TxtPrefixes.TabIndex = 7;
             // 
             // TxtVariations
             // 
@@ -378,7 +368,7 @@
             TxtVariations.Name = "TxtVariations";
             TxtVariations.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
             TxtVariations.Size = new System.Drawing.Size(175, 204);
-            TxtVariations.TabIndex = 13;
+            TxtVariations.TabIndex = 9;
             TxtVariations.Text = resources.GetString("TxtVariations.Text");
             // 
             // TxtSuffixes
@@ -390,7 +380,7 @@
             TxtSuffixes.Name = "TxtSuffixes";
             TxtSuffixes.ScrollBars = System.Windows.Forms.ScrollBars.Vertical;
             TxtSuffixes.Size = new System.Drawing.Size(175, 204);
-            TxtSuffixes.TabIndex = 15;
+            TxtSuffixes.TabIndex = 11;
             // 
             // LblPrefixes
             // 
@@ -399,9 +389,9 @@
             LblPrefixes.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblPrefixes.Name = "LblPrefixes";
             LblPrefixes.Size = new System.Drawing.Size(48, 15);
-            LblPrefixes.TabIndex = 10;
+            LblPrefixes.TabIndex = 6;
             LblPrefixes.Text = "Prefixes";
-            ToolTipNFSRaider.SetToolTip(LblPrefixes, "Use comma (,) or a new line to separate each prefix.\r\nIf you want to use comma (,) you must escape it (\\,). Same goes for backslash (\\), you must escape it (\\\\).\r\nAn empty entry also tries without prefix: an empty line, a comma at the end of a line or a new line at the end of the list all count as an empty entry.");
+            ToolTipNFSRaider.SetToolTip(LblPrefixes, resources.GetString("LblPrefixes.ToolTip"));
             // 
             // LblSuffixes
             // 
@@ -410,9 +400,9 @@
             LblSuffixes.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblSuffixes.Name = "LblSuffixes";
             LblSuffixes.Size = new System.Drawing.Size(48, 15);
-            LblSuffixes.TabIndex = 14;
+            LblSuffixes.TabIndex = 10;
             LblSuffixes.Text = "Suffixes";
-            ToolTipNFSRaider.SetToolTip(LblSuffixes, "Use comma (,) or a new line to separate each suffix.\r\nIf you want to use comma (,) you must escape it (\\,). Same goes for backslash (\\), you must escape it (\\\\).\r\nAn empty entry also tries without suffix: an empty line, a comma at the end of a line or a new line at the end of the list all count as an empty entry.");
+            ToolTipNFSRaider.SetToolTip(LblSuffixes, resources.GetString("LblSuffixes.ToolTip"));
             // 
             // LblVariations
             // 
@@ -421,176 +411,28 @@
             LblVariations.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblVariations.Name = "LblVariations";
             LblVariations.Size = new System.Drawing.Size(58, 15);
-            LblVariations.TabIndex = 12;
+            LblVariations.TabIndex = 8;
             LblVariations.Text = "Variations";
             ToolTipNFSRaider.SetToolTip(LblVariations, resources.GetString("LblVariations.ToolTip"));
             // 
-            // LblExportOptionsExportFormat
-            // 
-            LblExportOptionsExportFormat.AutoSize = true;
-            LblExportOptionsExportFormat.Location = new System.Drawing.Point(8, 127);
-            LblExportOptionsExportFormat.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
-            LblExportOptionsExportFormat.Name = "LblExportOptionsExportFormat";
-            LblExportOptionsExportFormat.Size = new System.Drawing.Size(80, 15);
-            LblExportOptionsExportFormat.TabIndex = 8;
-            LblExportOptionsExportFormat.Text = "Export format";
-            // 
-            // TxtExportFormat
-            // 
-            TxtExportFormat.Location = new System.Drawing.Point(93, 123);
-            TxtExportFormat.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            TxtExportFormat.Name = "TxtExportFormat";
-            TxtExportFormat.Size = new System.Drawing.Size(148, 23);
-            TxtExportFormat.TabIndex = 9;
-            TxtExportFormat.Text = "0x(HASH) - (STRING)";
-            // 
-            // GrpListOptions
-            // 
-            GrpListOptions.Controls.Add(ChkIgnoreUnmatching);
-            GrpListOptions.Controls.Add(ChkSeparateUnmatching);
-            GrpListOptions.Controls.Add(CboNumericBaseLst);
-            GrpListOptions.Controls.Add(BtnResetFormat);
-            GrpListOptions.Controls.Add(ChkExportSelectedOnly);
-            GrpListOptions.Controls.Add(ChkReverseHashes);
-            GrpListOptions.Controls.Add(ChkIgnoreRepeatedStrings);
-            GrpListOptions.Controls.Add(BtnUpdateList);
-            GrpListOptions.Controls.Add(BtnExportHashes);
-            GrpListOptions.Controls.Add(ChkGroupByHashes);
-            GrpListOptions.Controls.Add(TxtExportFormat);
-            GrpListOptions.Controls.Add(LblExportOptionsExportFormat);
-            GrpListOptions.Location = new System.Drawing.Point(14, 482);
-            GrpListOptions.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            GrpListOptions.Name = "GrpListOptions";
-            GrpListOptions.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            GrpListOptions.Size = new System.Drawing.Size(343, 188);
-            GrpListOptions.TabIndex = 6;
-            GrpListOptions.TabStop = false;
-            GrpListOptions.Text = "List options";
-            // 
-            // ChkSeparateUnmatching
-            // 
-            ChkSeparateUnmatching.AutoSize = true;
-            ChkSeparateUnmatching.Enabled = false;
-            ChkSeparateUnmatching.Location = new System.Drawing.Point(8, 74);
-            ChkSeparateUnmatching.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            ChkSeparateUnmatching.Name = "ChkSeparateUnmatching";
-            ChkSeparateUnmatching.Size = new System.Drawing.Size(175, 19);
-            ChkSeparateUnmatching.TabIndex = 4;
-            ChkSeparateUnmatching.Text = "Separate unmatching strings";
-            ToolTipNFSRaider.SetToolTip(ChkSeparateUnmatching, "For hashes with a known string start (from the unresolved keys), move the strings that do not start with it to a separate group of the same hash");
-            ChkSeparateUnmatching.UseVisualStyleBackColor = true;
-            // 
-            // CboNumericBaseLst
-            // 
-            CboNumericBaseLst.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-            CboNumericBaseLst.FormattingEnabled = true;
-            CboNumericBaseLst.Location = new System.Drawing.Point(8, 22);
-            CboNumericBaseLst.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            CboNumericBaseLst.Name = "CboNumericBaseLst";
-            CboNumericBaseLst.Size = new System.Drawing.Size(160, 23);
-            CboNumericBaseLst.TabIndex = 0;
-            CboNumericBaseLst.SelectedIndexChanged += CboNumericBaseLst_SelectedIndexChanged;
-            // 
-            // BtnResetFormat
-            // 
-            BtnResetFormat.Location = new System.Drawing.Point(248, 121);
-            BtnResetFormat.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            BtnResetFormat.Name = "BtnResetFormat";
-            BtnResetFormat.Size = new System.Drawing.Size(87, 27);
-            BtnResetFormat.TabIndex = 10;
-            BtnResetFormat.Text = "Reset format";
-            BtnResetFormat.UseVisualStyleBackColor = true;
-            BtnResetFormat.Click += BtnResetFormat_Click;
-            // 
-            // ChkExportSelectedOnly
-            // 
-            ChkExportSelectedOnly.AutoSize = true;
-            ChkExportSelectedOnly.Location = new System.Drawing.Point(8, 98);
-            ChkExportSelectedOnly.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            ChkExportSelectedOnly.Name = "ChkExportSelectedOnly";
-            ChkExportSelectedOnly.Size = new System.Drawing.Size(132, 19);
-            ChkExportSelectedOnly.TabIndex = 6;
-            ChkExportSelectedOnly.Text = "Export selected only";
-            ToolTipNFSRaider.SetToolTip(ChkExportSelectedOnly, "Export only the selected lines instead of the whole list");
-            ChkExportSelectedOnly.UseVisualStyleBackColor = true;
-            // 
-            // ChkReverseHashes
-            // 
-            ChkReverseHashes.AutoSize = true;
-            ChkReverseHashes.Location = new System.Drawing.Point(188, 98);
-            ChkReverseHashes.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            ChkReverseHashes.Name = "ChkReverseHashes";
-            ChkReverseHashes.Size = new System.Drawing.Size(105, 19);
-            ChkReverseHashes.TabIndex = 7;
-            ChkReverseHashes.Text = "Reverse hashes";
-            ToolTipNFSRaider.SetToolTip(ChkReverseHashes, "Show the hashes with their bytes reversed");
-            ChkReverseHashes.UseVisualStyleBackColor = true;
-            // 
-            // ChkIgnoreRepeatedStrings
-            // 
-            ChkIgnoreRepeatedStrings.AutoSize = true;
-            ChkIgnoreRepeatedStrings.Location = new System.Drawing.Point(188, 50);
-            ChkIgnoreRepeatedStrings.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            ChkIgnoreRepeatedStrings.Name = "ChkIgnoreRepeatedStrings";
-            ChkIgnoreRepeatedStrings.Size = new System.Drawing.Size(147, 19);
-            ChkIgnoreRepeatedStrings.TabIndex = 3;
-            ChkIgnoreRepeatedStrings.Text = "Ignore repeated strings";
-            ToolTipNFSRaider.SetToolTip(ChkIgnoreRepeatedStrings, "Show each string only once, even if it appears more than once in the list");
-            ChkIgnoreRepeatedStrings.UseVisualStyleBackColor = true;
-            // 
-            // BtnUpdateList
-            // 
-            BtnUpdateList.Location = new System.Drawing.Point(175, 153);
-            BtnUpdateList.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            BtnUpdateList.Name = "BtnUpdateList";
-            BtnUpdateList.Size = new System.Drawing.Size(160, 27);
-            BtnUpdateList.TabIndex = 12;
-            BtnUpdateList.Text = "Update list";
-            BtnUpdateList.UseVisualStyleBackColor = true;
-            BtnUpdateList.Click += BtnUpdateList_Click;
-            // 
-            // BtnExportHashes
-            // 
-            BtnExportHashes.Location = new System.Drawing.Point(8, 153);
-            BtnExportHashes.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            BtnExportHashes.Name = "BtnExportHashes";
-            BtnExportHashes.Size = new System.Drawing.Size(160, 27);
-            BtnExportHashes.TabIndex = 11;
-            BtnExportHashes.Text = "Export hashes";
-            BtnExportHashes.UseVisualStyleBackColor = true;
-            BtnExportHashes.Click += BtnExportHashes_Click;
-            // 
-            // ChkGroupByHashes
-            // 
-            ChkGroupByHashes.AutoSize = true;
-            ChkGroupByHashes.Location = new System.Drawing.Point(8, 50);
-            ChkGroupByHashes.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            ChkGroupByHashes.Name = "ChkGroupByHashes";
-            ChkGroupByHashes.Size = new System.Drawing.Size(114, 19);
-            ChkGroupByHashes.TabIndex = 2;
-            ChkGroupByHashes.Text = "Group by hashes";
-            ToolTipNFSRaider.SetToolTip(ChkGroupByHashes, "Group the strings found for the same hash. A collapsed group shows them in a single line, separated by \" / \"");
-            ChkGroupByHashes.UseVisualStyleBackColor = true;
-            ChkGroupByHashes.CheckedChanged += ChkGroupByHashes_CheckedChanged;
-            // 
             // BtnStartStop
             // 
-            BtnStartStop.Location = new System.Drawing.Point(364, 57);
+            BtnStartStop.Location = new System.Drawing.Point(478, 268);
             BtnStartStop.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             BtnStartStop.Name = "BtnStartStop";
-            BtnStartStop.Size = new System.Drawing.Size(107, 27);
-            BtnStartStop.TabIndex = 7;
+            BtnStartStop.Size = new System.Drawing.Size(106, 27);
+            BtnStartStop.TabIndex = 12;
             BtnStartStop.Text = "Start/Stop";
             BtnStartStop.UseVisualStyleBackColor = true;
             BtnStartStop.Click += BtnStartStop_Click;
             // 
             // BtnClear
             // 
-            BtnClear.Location = new System.Drawing.Point(364, 90);
+            BtnClear.Location = new System.Drawing.Point(592, 268);
             BtnClear.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             BtnClear.Name = "BtnClear";
-            BtnClear.Size = new System.Drawing.Size(107, 27);
-            BtnClear.TabIndex = 8;
+            BtnClear.Size = new System.Drawing.Size(106, 27);
+            BtnClear.TabIndex = 13;
             BtnClear.Text = "Clear";
             BtnClear.UseVisualStyleBackColor = true;
             BtnClear.Click += BtnClear_Click;
@@ -606,33 +448,35 @@
             ChkUseMainKeys.Size = new System.Drawing.Size(123, 19);
             ChkUseMainKeys.TabIndex = 3;
             ChkUseMainKeys.Text = "Use MainKeys files";
-            ToolTipNFSRaider.SetToolTip(ChkUseMainKeys, "Use all the files under \"Key\\MainKeys\" folder");
+            ToolTipNFSRaider.SetToolTip(ChkUseMainKeys, "Use all the files under \"Keys\\MainKeys\" folder");
             ChkUseMainKeys.UseVisualStyleBackColor = true;
             ChkUseMainKeys.CheckedChanged += ChkUseMainKeys_CheckedChanged;
             // 
-            // GrpStats
+            // GrpStatistics
             // 
-            GrpStats.Controls.Add(LblUnresolvedHashes);
-            GrpStats.Controls.Add(LblTextUnresolvedHashes);
-            GrpStats.Controls.Add(LblTotalHashes);
-            GrpStats.Controls.Add(LblUnknownHashes);
-            GrpStats.Controls.Add(LblKnownHashes);
-            GrpStats.Controls.Add(LblTextKnownHashes);
-            GrpStats.Controls.Add(LblTextUnknownHashes);
-            GrpStats.Controls.Add(LblTextTotalHashes);
-            GrpStats.Location = new System.Drawing.Point(705, 581);
-            GrpStats.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            GrpStats.Name = "GrpStats";
-            GrpStats.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            GrpStats.Size = new System.Drawing.Size(312, 89);
-            GrpStats.TabIndex = 20;
-            GrpStats.TabStop = false;
-            GrpStats.Text = "Stats";
+            GrpStatistics.Controls.Add(LblUnresolvedHashes);
+            GrpStatistics.Controls.Add(LblTextUnresolvedHashes);
+            GrpStatistics.Controls.Add(LblTotalHashes);
+            GrpStatistics.Controls.Add(LblUnknownHashes);
+            GrpStatistics.Controls.Add(LblKnownHashes);
+            GrpStatistics.Controls.Add(LblTextKnownHashes);
+            GrpStatistics.Controls.Add(LblTextUnknownHashes);
+            GrpStatistics.Controls.Add(LblTextTotalHashes);
+            GrpStatistics.Controls.Add(LblTextCollidingStrings);
+            GrpStatistics.Controls.Add(LblCollidingStrings);
+            GrpStatistics.Location = new System.Drawing.Point(705, 581);
+            GrpStatistics.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            GrpStatistics.Name = "GrpStatistics";
+            GrpStatistics.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            GrpStatistics.Size = new System.Drawing.Size(312, 106);
+            GrpStatistics.TabIndex = 19;
+            GrpStatistics.TabStop = false;
+            GrpStatistics.Text = "Statistics";
             // 
             // LblUnresolvedHashes
             // 
             LblUnresolvedHashes.AutoSize = true;
-            LblUnresolvedHashes.Location = new System.Drawing.Point(124, 33);
+            LblUnresolvedHashes.Location = new System.Drawing.Point(128, 33);
             LblUnresolvedHashes.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblUnresolvedHashes.Name = "LblUnresolvedHashes";
             LblUnresolvedHashes.Size = new System.Drawing.Size(13, 15);
@@ -642,7 +486,7 @@
             // LblTextUnresolvedHashes
             // 
             LblTextUnresolvedHashes.AutoSize = true;
-            LblTextUnresolvedHashes.Location = new System.Drawing.Point(4, 33);
+            LblTextUnresolvedHashes.Location = new System.Drawing.Point(8, 33);
             LblTextUnresolvedHashes.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblTextUnresolvedHashes.Name = "LblTextUnresolvedHashes";
             LblTextUnresolvedHashes.Size = new System.Drawing.Size(108, 15);
@@ -652,27 +496,27 @@
             // LblTotalHashes
             // 
             LblTotalHashes.AutoSize = true;
-            LblTotalHashes.Location = new System.Drawing.Point(124, 67);
+            LblTotalHashes.Location = new System.Drawing.Point(128, 84);
             LblTotalHashes.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblTotalHashes.Name = "LblTotalHashes";
             LblTotalHashes.Size = new System.Drawing.Size(13, 15);
-            LblTotalHashes.TabIndex = 7;
+            LblTotalHashes.TabIndex = 9;
             LblTotalHashes.Text = "0";
             // 
             // LblUnknownHashes
             // 
             LblUnknownHashes.AutoSize = true;
-            LblUnknownHashes.Location = new System.Drawing.Point(124, 50);
+            LblUnknownHashes.Location = new System.Drawing.Point(128, 67);
             LblUnknownHashes.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblUnknownHashes.Name = "LblUnknownHashes";
             LblUnknownHashes.Size = new System.Drawing.Size(13, 15);
-            LblUnknownHashes.TabIndex = 5;
+            LblUnknownHashes.TabIndex = 7;
             LblUnknownHashes.Text = "0";
             // 
             // LblKnownHashes
             // 
             LblKnownHashes.AutoSize = true;
-            LblKnownHashes.Location = new System.Drawing.Point(124, 16);
+            LblKnownHashes.Location = new System.Drawing.Point(128, 16);
             LblKnownHashes.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblKnownHashes.Name = "LblKnownHashes";
             LblKnownHashes.Size = new System.Drawing.Size(13, 15);
@@ -682,7 +526,7 @@
             // LblTextKnownHashes
             // 
             LblTextKnownHashes.AutoSize = true;
-            LblTextKnownHashes.Location = new System.Drawing.Point(4, 16);
+            LblTextKnownHashes.Location = new System.Drawing.Point(8, 16);
             LblTextKnownHashes.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblTextKnownHashes.Name = "LblTextKnownHashes";
             LblTextKnownHashes.Size = new System.Drawing.Size(86, 15);
@@ -692,22 +536,43 @@
             // LblTextUnknownHashes
             // 
             LblTextUnknownHashes.AutoSize = true;
-            LblTextUnknownHashes.Location = new System.Drawing.Point(4, 50);
+            LblTextUnknownHashes.Location = new System.Drawing.Point(8, 67);
             LblTextUnknownHashes.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblTextUnknownHashes.Name = "LblTextUnknownHashes";
             LblTextUnknownHashes.Size = new System.Drawing.Size(100, 15);
-            LblTextUnknownHashes.TabIndex = 4;
+            LblTextUnknownHashes.TabIndex = 6;
             LblTextUnknownHashes.Text = "Unknown hashes:";
             // 
             // LblTextTotalHashes
             // 
             LblTextTotalHashes.AutoSize = true;
-            LblTextTotalHashes.Location = new System.Drawing.Point(4, 67);
+            LblTextTotalHashes.Location = new System.Drawing.Point(8, 84);
             LblTextTotalHashes.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblTextTotalHashes.Name = "LblTextTotalHashes";
             LblTextTotalHashes.Size = new System.Drawing.Size(88, 15);
-            LblTextTotalHashes.TabIndex = 6;
+            LblTextTotalHashes.TabIndex = 8;
             LblTextTotalHashes.Text = "Total of hashes:";
+            // 
+            // LblTextCollidingStrings
+            // 
+            LblTextCollidingStrings.AutoSize = true;
+            LblTextCollidingStrings.Location = new System.Drawing.Point(8, 50);
+            LblTextCollidingStrings.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            LblTextCollidingStrings.Name = "LblTextCollidingStrings";
+            LblTextCollidingStrings.Size = new System.Drawing.Size(105, 15);
+            LblTextCollidingStrings.TabIndex = 4;
+            LblTextCollidingStrings.Text = "Colliding strings:";
+            ToolTipNFSRaider.SetToolTip(LblTextCollidingStrings, "Known strings of hashes that have two or more different known strings of the same type");
+            // 
+            // LblCollidingStrings
+            // 
+            LblCollidingStrings.AutoSize = true;
+            LblCollidingStrings.Location = new System.Drawing.Point(128, 50);
+            LblCollidingStrings.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            LblCollidingStrings.Name = "LblCollidingStrings";
+            LblCollidingStrings.Size = new System.Drawing.Size(13, 15);
+            LblCollidingStrings.TabIndex = 5;
+            LblCollidingStrings.Text = "0";
             // 
             // GrpBruteforceOptions
             // 
@@ -726,7 +591,7 @@
             GrpBruteforceOptions.Name = "GrpBruteforceOptions";
             GrpBruteforceOptions.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
             GrpBruteforceOptions.Size = new System.Drawing.Size(312, 130);
-            GrpBruteforceOptions.TabIndex = 17;
+            GrpBruteforceOptions.TabIndex = 16;
             GrpBruteforceOptions.TabStop = false;
             GrpBruteforceOptions.Text = "Bruteforce options";
             // 
@@ -739,14 +604,14 @@
             NumericProcessorsCount.Name = "NumericProcessorsCount";
             NumericProcessorsCount.Size = new System.Drawing.Size(48, 23);
             NumericProcessorsCount.TabIndex = 7;
-            NumericProcessorsCount.Value = new decimal(new int[] { 1, 0, 0, 0 });
             ToolTipNFSRaider.SetToolTip(NumericProcessorsCount, "Number of threads used by the bruteforce");
+            NumericProcessorsCount.Value = new decimal(new int[] { 1, 0, 0, 0 });
             NumericProcessorsCount.Leave += NumericProcessorsCount_Leave;
             // 
             // LblBruteforceOptionsProcessors
             // 
             LblBruteforceOptionsProcessors.AutoSize = true;
-            LblBruteforceOptionsProcessors.Location = new System.Drawing.Point(188, 72);
+            LblBruteforceOptionsProcessors.Location = new System.Drawing.Point(188, 74);
             LblBruteforceOptionsProcessors.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblBruteforceOptionsProcessors.Name = "LblBruteforceOptionsProcessors";
             LblBruteforceOptionsProcessors.Size = new System.Drawing.Size(63, 15);
@@ -810,12 +675,12 @@
             LblWordsBetweenVariations.Size = new System.Drawing.Size(143, 15);
             LblWordsBetweenVariations.TabIndex = 0;
             LblWordsBetweenVariations.Text = "Words between variations";
-            ToolTipNFSRaider.SetToolTip(LblWordsBetweenVariations, "Use comma (,) to separate each word between variations. A new line is not a separator here, it becomes part of the word.\r\nIf you want to use comma (,) you must escape it (\\,). Same goes for backslash (\\), you must escape it (\\\\).\r\nLeave it empty to join the variations without a word between them. An empty entry (e.g. a comma at the end) also joins them without a word.");
+            ToolTipNFSRaider.SetToolTip(LblWordsBetweenVariations, resources.GetString("LblWordsBetweenVariations.ToolTip"));
             // 
             // LblBruteforceOptionsMax
             // 
             LblBruteforceOptionsMax.AutoSize = true;
-            LblBruteforceOptionsMax.Location = new System.Drawing.Point(97, 72);
+            LblBruteforceOptionsMax.Location = new System.Drawing.Point(97, 74);
             LblBruteforceOptionsMax.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblBruteforceOptionsMax.Name = "LblBruteforceOptionsMax";
             LblBruteforceOptionsMax.Size = new System.Drawing.Size(30, 15);
@@ -825,7 +690,7 @@
             // LblBruteforceOptionsMin
             // 
             LblBruteforceOptionsMin.AutoSize = true;
-            LblBruteforceOptionsMin.Location = new System.Drawing.Point(8, 72);
+            LblBruteforceOptionsMin.Location = new System.Drawing.Point(8, 74);
             LblBruteforceOptionsMin.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblBruteforceOptionsMin.Name = "LblBruteforceOptionsMin";
             LblBruteforceOptionsMin.Size = new System.Drawing.Size(28, 15);
@@ -846,12 +711,12 @@
             TxtSearch.Location = new System.Drawing.Point(14, 27);
             TxtSearch.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             TxtSearch.Name = "TxtSearch";
-            TxtSearch.Size = new System.Drawing.Size(227, 23);
+            TxtSearch.Size = new System.Drawing.Size(456, 23);
             TxtSearch.TabIndex = 0;
             // 
             // BtnSearchPrevious
             // 
-            BtnSearchPrevious.Location = new System.Drawing.Point(14, 57);
+            BtnSearchPrevious.Location = new System.Drawing.Point(127, 54);
             BtnSearchPrevious.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             BtnSearchPrevious.Name = "BtnSearchPrevious";
             BtnSearchPrevious.Size = new System.Drawing.Size(110, 27);
@@ -862,7 +727,7 @@
             // 
             // BtnSearchNext
             // 
-            BtnSearchNext.Location = new System.Drawing.Point(130, 57);
+            BtnSearchNext.Location = new System.Drawing.Point(243, 54);
             BtnSearchNext.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             BtnSearchNext.Name = "BtnSearchNext";
             BtnSearchNext.Size = new System.Drawing.Size(111, 27);
@@ -874,11 +739,11 @@
             // LblStatus
             // 
             LblStatus.AutoSize = true;
-            LblStatus.Location = new System.Drawing.Point(14, 677);
+            LblStatus.Location = new System.Drawing.Point(14, 694);
             LblStatus.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblStatus.Name = "LblStatus";
             LblStatus.Size = new System.Drawing.Size(84, 15);
-            LblStatus.TabIndex = 21;
+            LblStatus.TabIndex = 20;
             LblStatus.Text = "No file loaded.";
             // 
             // CboForceHashListCase
@@ -895,12 +760,12 @@
             // 
             // LblTimeElapsed
             // 
-            LblTimeElapsed.Location = new System.Drawing.Point(784, 677);
+            LblTimeElapsed.Location = new System.Drawing.Point(784, 694);
             LblTimeElapsed.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblTimeElapsed.Name = "LblTimeElapsed";
             LblTimeElapsed.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
             LblTimeElapsed.Size = new System.Drawing.Size(233, 15);
-            LblTimeElapsed.TabIndex = 22;
+            LblTimeElapsed.TabIndex = 21;
             LblTimeElapsed.Text = "Time elapsed: HHHH:mm:ss.fff";
             // 
             // ToolTipNFSRaider
@@ -921,7 +786,7 @@
             ChkUseUserKeys.Size = new System.Drawing.Size(119, 19);
             ChkUseUserKeys.TabIndex = 4;
             ChkUseUserKeys.Text = "Use UserKeys files";
-            ToolTipNFSRaider.SetToolTip(ChkUseUserKeys, "Use all the files under \"Key\\UserKeys\" folder");
+            ToolTipNFSRaider.SetToolTip(ChkUseUserKeys, "Use all the files under \"Keys\\UserKeys\" folder");
             ChkUseUserKeys.UseVisualStyleBackColor = true;
             ChkUseUserKeys.CheckedChanged += ChkUseUserKeys_CheckedChanged;
             // 
@@ -963,9 +828,21 @@
             BtnReloadKeyFiles.UseVisualStyleBackColor = true;
             BtnReloadKeyFiles.Click += BtnReloadKeyFiles_Click;
             // 
+            // CboRaiderMode
+            // 
+            CboRaiderMode.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            CboRaiderMode.FormattingEnabled = true;
+            CboRaiderMode.Location = new System.Drawing.Point(478, 301);
+            CboRaiderMode.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            CboRaiderMode.Name = "CboRaiderMode";
+            CboRaiderMode.Size = new System.Drawing.Size(220, 23);
+            CboRaiderMode.TabIndex = 14;
+            ToolTipNFSRaider.SetToolTip(CboRaiderMode, "Unhasher finds the strings of the loaded hashes. Hasher calculates the hashes of the loaded strings");
+            CboRaiderMode.SelectedIndexChanged += CboRaiderMode_SelectedIndexChanged;
+            // 
             // BtnSearchAll
             // 
-            BtnSearchAll.Location = new System.Drawing.Point(247, 57);
+            BtnSearchAll.Location = new System.Drawing.Point(360, 54);
             BtnSearchAll.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             BtnSearchAll.Name = "BtnSearchAll";
             BtnSearchAll.Size = new System.Drawing.Size(110, 27);
@@ -974,22 +851,10 @@
             BtnSearchAll.UseVisualStyleBackColor = true;
             BtnSearchAll.Click += BtnSearchAll_Click;
             // 
-            // CboRaiderMode
-            // 
-            CboRaiderMode.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-            CboRaiderMode.FormattingEnabled = true;
-            CboRaiderMode.Location = new System.Drawing.Point(364, 123);
-            CboRaiderMode.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            CboRaiderMode.Name = "CboRaiderMode";
-            CboRaiderMode.Size = new System.Drawing.Size(107, 23);
-            CboRaiderMode.TabIndex = 9;
-            ToolTipNFSRaider.SetToolTip(CboRaiderMode, "Unhasher finds the strings of the loaded hashes. Hasher calculates the hashes of the loaded strings");
-            CboRaiderMode.SelectedIndexChanged += CboRaiderMode_SelectedIndexChanged;
-            // 
             // ChkCaseSensitive
             // 
             ChkCaseSensitive.AutoSize = true;
-            ChkCaseSensitive.Location = new System.Drawing.Point(247, 29);
+            ChkCaseSensitive.Location = new System.Drawing.Point(14, 59);
             ChkCaseSensitive.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             ChkCaseSensitive.Name = "ChkCaseSensitive";
             ChkCaseSensitive.Size = new System.Drawing.Size(99, 19);
@@ -1004,12 +869,12 @@
             menuStrip1.Location = new System.Drawing.Point(0, 0);
             menuStrip1.Name = "menuStrip1";
             menuStrip1.Size = new System.Drawing.Size(1031, 24);
-            menuStrip1.TabIndex = 23;
+            menuStrip1.TabIndex = 22;
             menuStrip1.Text = "menuStrip1";
             // 
             // fileToolStripMenuItem
             // 
-            fileToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { CreateMergedKeysFileToolStripMenuItem, FileToolStripSeparator1, MenuImportConfigurationToolStripMenuItem, MenuExportConfigurationToolStripMenuItem, MenuLoadUnresolvedHashesToolStripMenuItem });
+            fileToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { MenuImportConfigurationToolStripMenuItem, MenuExportConfigurationToolStripMenuItem, FileToolStripSeparator1, MenuLoadResultsToolStripMenuItem, MenuLoadUnresolvedHashesToolStripMenuItem, FileToolStripSeparator2, CreateMergedKeysFileToolStripMenuItem });
             fileToolStripMenuItem.Name = "fileToolStripMenuItem";
             fileToolStripMenuItem.Size = new System.Drawing.Size(37, 20);
             fileToolStripMenuItem.Text = "File";
@@ -1022,23 +887,38 @@
             CreateMergedKeysFileToolStripMenuItem.ToolTipText = "Create a merged Keys.txt file under the \"Keys\" folder";
             CreateMergedKeysFileToolStripMenuItem.Click += CreateMergedKeysFileToolStripMenuItem_Click;
             // 
+            // MenuLoadResultsToolStripMenuItem
+            // 
+            MenuLoadResultsToolStripMenuItem.Name = "MenuLoadResultsToolStripMenuItem";
+            MenuLoadResultsToolStripMenuItem.Size = new System.Drawing.Size(200, 22);
+            MenuLoadResultsToolStripMenuItem.Text = "Load results...";
+            MenuLoadResultsToolStripMenuItem.ToolTipText = "Load results saved from the list and add them to it";
+            MenuLoadResultsToolStripMenuItem.Click += MenuLoadResultsToolStripMenuItem_Click;
+            // 
             // FileToolStripSeparator1
             // 
             FileToolStripSeparator1.Name = "FileToolStripSeparator1";
             FileToolStripSeparator1.Size = new System.Drawing.Size(197, 6);
             // 
+            // FileToolStripSeparator2
+            // 
+            FileToolStripSeparator2.Name = "FileToolStripSeparator2";
+            FileToolStripSeparator2.Size = new System.Drawing.Size(197, 6);
+            // 
             // MenuImportConfigurationToolStripMenuItem
             // 
             MenuImportConfigurationToolStripMenuItem.Name = "MenuImportConfigurationToolStripMenuItem";
             MenuImportConfigurationToolStripMenuItem.Size = new System.Drawing.Size(200, 22);
-            MenuImportConfigurationToolStripMenuItem.Text = "Import configuration";
+            MenuImportConfigurationToolStripMenuItem.Text = "Import configuration...";
+            MenuImportConfigurationToolStripMenuItem.ToolTipText = "Load the configuration from a JSON file";
             MenuImportConfigurationToolStripMenuItem.Click += MenuImportConfigurationToolStripMenuItem_Click;
             // 
             // MenuExportConfigurationToolStripMenuItem
             // 
             MenuExportConfigurationToolStripMenuItem.Name = "MenuExportConfigurationToolStripMenuItem";
             MenuExportConfigurationToolStripMenuItem.Size = new System.Drawing.Size(200, 22);
-            MenuExportConfigurationToolStripMenuItem.Text = "Export configuration";
+            MenuExportConfigurationToolStripMenuItem.Text = "Export configuration...";
+            MenuExportConfigurationToolStripMenuItem.ToolTipText = "Save the current configuration to a JSON file";
             MenuExportConfigurationToolStripMenuItem.Click += MenuExportConfigurationToolStripMenuItem_Click;
             // 
             // MenuLoadUnresolvedHashesToolStripMenuItem
@@ -1062,28 +942,15 @@
             GrpKeyFilesOptions.Name = "GrpKeyFilesOptions";
             GrpKeyFilesOptions.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
             GrpKeyFilesOptions.Size = new System.Drawing.Size(312, 109);
-            GrpKeyFilesOptions.TabIndex = 18;
+            GrpKeyFilesOptions.TabIndex = 17;
             GrpKeyFilesOptions.TabStop = false;
             GrpKeyFilesOptions.Text = "Key files options";
-            // 
-            // ChkIgnoreUnmatching
-            // 
-            ChkIgnoreUnmatching.AutoSize = true;
-            ChkIgnoreUnmatching.Enabled = false;
-            ChkIgnoreUnmatching.Location = new System.Drawing.Point(188, 74);
-            ChkIgnoreUnmatching.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            ChkIgnoreUnmatching.Name = "ChkIgnoreUnmatching";
-            ChkIgnoreUnmatching.Size = new System.Drawing.Size(124, 19);
-            ChkIgnoreUnmatching.TabIndex = 5;
-            ChkIgnoreUnmatching.Text = "Ignore unmatching";
-            ToolTipNFSRaider.SetToolTip(ChkIgnoreUnmatching, "For hashes with a known string start (from the unresolved keys), show only the strings that start with it");
-            ChkIgnoreUnmatching.UseVisualStyleBackColor = true;
             // 
             // NFSRaiderForm
             // 
             AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
             AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            ClientSize = new System.Drawing.Size(1031, 699);
+            ClientSize = new System.Drawing.Size(1031, 716);
             Controls.Add(GrpKeyFilesOptions);
             Controls.Add(CboRaiderMode);
             Controls.Add(LblTimeElapsed);
@@ -1091,12 +958,11 @@
             Controls.Add(LblStatus);
             Controls.Add(GrpBruteforceOptions);
             Controls.Add(BtnSearchAll);
-            Controls.Add(GrpStats);
+            Controls.Add(GrpStatistics);
             Controls.Add(TxtSearch);
             Controls.Add(BtnClear);
             Controls.Add(BtnSearchNext);
             Controls.Add(BtnStartStop);
-            Controls.Add(GrpListOptions);
             Controls.Add(BtnSearchPrevious);
             Controls.Add(LblVariations);
             Controls.Add(LblSuffixes);
@@ -1121,10 +987,8 @@
             TabPageFromText.ResumeLayout(false);
             TabPageFromText.PerformLayout();
             GrpHashingOptions.ResumeLayout(false);
-            GrpListOptions.ResumeLayout(false);
-            GrpListOptions.PerformLayout();
-            GrpStats.ResumeLayout(false);
-            GrpStats.PerformLayout();
+            GrpStatistics.ResumeLayout(false);
+            GrpStatistics.PerformLayout();
             GrpBruteforceOptions.ResumeLayout(false);
             GrpBruteforceOptions.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)NumericProcessorsCount).EndInit();
@@ -1153,22 +1017,20 @@
         private System.Windows.Forms.Label LblPrefixes;
         private System.Windows.Forms.Label LblSuffixes;
         private System.Windows.Forms.Label LblVariations;
-        private System.Windows.Forms.Label LblExportOptionsExportFormat;
-        private System.Windows.Forms.TextBox TxtExportFormat;
-        private System.Windows.Forms.GroupBox GrpListOptions;
-        private System.Windows.Forms.Button BtnExportHashes;
         private System.Windows.Forms.TextBox TxtFileStartOffset;
         private System.Windows.Forms.TextBox TxtFileEndOffset;
         private System.Windows.Forms.Button BtnStartStop;
         private System.Windows.Forms.Button BtnClear;
         private System.Windows.Forms.CheckBox ChkUseMainKeys;
-        private System.Windows.Forms.GroupBox GrpStats;
+        private System.Windows.Forms.GroupBox GrpStatistics;
         private System.Windows.Forms.Label LblTotalHashes;
         private System.Windows.Forms.Label LblUnknownHashes;
         private System.Windows.Forms.Label LblKnownHashes;
         private System.Windows.Forms.Label LblTextKnownHashes;
         private System.Windows.Forms.Label LblTextUnknownHashes;
         private System.Windows.Forms.Label LblTextTotalHashes;
+        private System.Windows.Forms.Label LblTextCollidingStrings;
+        private System.Windows.Forms.Label LblCollidingStrings;
         private System.Windows.Forms.TextBox TxtFileSkipHashes;
         private System.Windows.Forms.Label LblSkipHashes;
         private System.Windows.Forms.GroupBox GrpBruteforceOptions;
@@ -1181,16 +1043,12 @@
         private System.Windows.Forms.Button BtnSearchNext;
         private System.Windows.Forms.TextBox TxtFileReadHashes;
         private System.Windows.Forms.Label LblReadHashes;
-        private System.Windows.Forms.Button BtnUpdateList;
         private System.Windows.Forms.Label LblStatus;
         private System.Windows.Forms.CheckBox ChkTryToBruteforce;
         private System.Windows.Forms.CheckBox ChkBruteforceWithRepetition;
-        private System.Windows.Forms.CheckBox ChkIgnoreRepeatedStrings;
-        private System.Windows.Forms.CheckBox ChkGroupByHashes;
         private System.Windows.Forms.ComboBox CboForceHashListCase;
         private System.Windows.Forms.NumericUpDown NumericMinVariations;
         private System.Windows.Forms.NumericUpDown NumericMaxVariations;
-        private System.Windows.Forms.CheckBox ChkReverseHashes;
         private System.Windows.Forms.Label LblTimeElapsed;
         private System.Windows.Forms.ComboBox CboHashTypes;
         private System.Windows.Forms.ComboBox CboEndianness;
@@ -1203,17 +1061,16 @@
         private System.Windows.Forms.TabPage TabPageFromText;
         private System.Windows.Forms.ComboBox CboRaiderMode;
         private System.Windows.Forms.CheckBox ChkCaseSensitive;
-        private System.Windows.Forms.Button BtnResetFormat;
-        private System.Windows.Forms.CheckBox ChkExportSelectedOnly;
         private System.Windows.Forms.ComboBox CboNumericBase;
-        private System.Windows.Forms.ComboBox CboNumericBaseLst;
         private System.Windows.Forms.CheckBox ChkUseUserKeys;
         private System.Windows.Forms.MenuStrip menuStrip1;
         private System.Windows.Forms.ToolStripMenuItem fileToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem MenuExportConfigurationToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem MenuImportConfigurationToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem CreateMergedKeysFileToolStripMenuItem;
+        private System.Windows.Forms.ToolStripMenuItem MenuLoadResultsToolStripMenuItem;
         private System.Windows.Forms.ToolStripSeparator FileToolStripSeparator1;
+        private System.Windows.Forms.ToolStripSeparator FileToolStripSeparator2;
         private System.Windows.Forms.CheckBox ChkUseMergedKeys;
         private System.Windows.Forms.ToolStripMenuItem MenuLoadUnresolvedHashesToolStripMenuItem;
         private System.Windows.Forms.Label LblTextUnresolvedHashes;
@@ -1221,8 +1078,6 @@
         private System.Windows.Forms.GroupBox GrpKeyFilesOptions;
         private System.Windows.Forms.Button BtnReloadKeyFiles;
         private System.Windows.Forms.CheckBox ChkKeepKeyFilesLoaded;
-        private System.Windows.Forms.CheckBox ChkSeparateUnmatching;
-        private System.Windows.Forms.CheckBox ChkIgnoreUnmatching;
     }
 }
 

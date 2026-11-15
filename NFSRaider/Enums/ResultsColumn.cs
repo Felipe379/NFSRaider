@@ -8,9 +8,11 @@ namespace NFSRaider.Enums
         Hash,
         [Display(Name = "Type")]
         Type,
-        [Display(Name = "String")]
-        String,
         [Display(Name = "Status")]
-        Status
+        Status,
+        [Display(Name = "Info")]
+        Info,
+        [Display(Name = "String")]
+        String
     }
 }

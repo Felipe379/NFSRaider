@@ -7,41 +7,33 @@ namespace NFSRaider.Results
 {
     public class ResultsGroup
     {
-        private List<RaiderResult> _header;
-
         public ulong Hash { get; set; }
         public bool IsHash64 { get; set; }
         public ResultsGroupKind Kind { get; set; }
-        public IReadOnlyList<RaiderResult> Header => (IReadOnlyList<RaiderResult>)_header ?? Array.Empty<RaiderResult>();
-        public List<RaiderResult> Children { get; } = new List<RaiderResult>();
+        public RaiderResult? Header { get; private set; }
+        public List<RaiderResult> Children { get; } = new List<RaiderResult>(1);
         public HashStatus Status { get; private set; }
-        public int TypesMask { get; private set; }
+        public HashType Types { get; private set; }
         public int StatusesMask { get; private set; }
         public int MaxValueLength { get; private set; }
-        public string HashDigits { get; set; }
+        public int MaxInfoLength { get; private set; }
+        public bool HasInfo { get; private set; }
         public string HashText { get; set; }
+        public int Number { get; set; }
 
-        public bool IsEmpty => Header.Count == 0 && Children.Count == 0;
+        public bool IsEmpty => Header == null && Children.Count == 0;
 
-        public bool IsExpandable => Children.Count > 1 || (Children.Count == 1 && Header.Count > 0);
+        public bool IsExpandable => Children.Count > 1 || (Children.Count == 1 && Header != null);
 
-        public string CollapsedValue
+        public RaiderResult First => Header ?? Children[0];
+
+        public IEnumerable<RaiderResult> Items => Header == null ? Children : Children.Prepend(Header.Value);
+
+        public string JoinedValue => string.Join(" / ", Items.Select(c => c.Value).Distinct());
+
+        public void SetHeader(RaiderResult result)
         {
-            get
-            {
-                if (Header.Count == 0 && Children.Count == 1)
-                    return Children[0].Value;
-
-                return string.Join(" / ", Header.Concat(Children).Select(c => c.Value).Distinct());
-            }
-        }
-
-        public string HeaderValue => string.Join(" / ", Header.Select(c => c.Value).Distinct());
-
-        public void AddHeader(RaiderResult result)
-        {
-            _header ??= new List<RaiderResult>();
-            _header.Add(result);
+            Header = result;
             Added(result);
         }
 
@@ -51,14 +43,26 @@ namespace NFSRaider.Results
             Added(result);
         }
 
+        public void SortChildren<TKey>(Func<RaiderResult, TKey> key, IComparer<TKey> comparer)
+        {
+            if (Children.Count < 2)
+                return;
+
+            var children = Children.OrderBy(key, comparer).ToList();
+            Children.Clear();
+            Children.AddRange(children);
+        }
+
         private void Added(RaiderResult result)
         {
             if (result.Status > Status)
                 Status = result.Status;
 
-            TypesMask |= 1 << (int)result.HashType;
+            Types |= result.HashType;
             StatusesMask |= 1 << (int)result.Status;
             MaxValueLength = Math.Max(MaxValueLength, result.Value?.Length ?? 0);
+            MaxInfoLength = Math.Max(MaxInfoLength, result.Info?.Length ?? 0);
+            HasInfo |= !string.IsNullOrEmpty(result.Info);
         }
     }
 }

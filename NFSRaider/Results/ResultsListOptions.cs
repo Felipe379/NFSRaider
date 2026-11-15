@@ -11,19 +11,22 @@ namespace NFSRaider.Results
         public bool SeparateUnmatching { get; set; }
         public bool IgnoreUnmatching { get; set; }
         public bool ReverseHashes { get; set; }
-        public string Format { get; set; } = "0x(HASH) - (STRING)";
         public NumericBase NumericBase { get; set; }
 
         public bool SameAs(ResultsListOptions other)
         {
             return SortColumn == other.SortColumn &&
                 SortDescending == other.SortDescending &&
-                IgnoreRepeatedStrings == other.IgnoreRepeatedStrings &&
+                SameAsExceptSort(other);
+        }
+
+        public bool SameAsExceptSort(ResultsListOptions other)
+        {
+            return IgnoreRepeatedStrings == other.IgnoreRepeatedStrings &&
                 GroupByHashes == other.GroupByHashes &&
                 SeparateUnmatching == other.SeparateUnmatching &&
                 IgnoreUnmatching == other.IgnoreUnmatching &&
                 ReverseHashes == other.ReverseHashes &&
-                Format == other.Format &&
                 NumericBase == other.NumericBase;
         }
     }

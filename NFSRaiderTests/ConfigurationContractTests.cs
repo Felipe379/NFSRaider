@@ -1,4 +1,5 @@
 ﻿using NFSRaider.Enums;
+using NFSRaider.Helpers;
 using NFSRaider.Raider.Model;
 using System;
 using System.Collections.Generic;
@@ -10,7 +11,7 @@ namespace NFSRaiderTests
 {
     public class ConfigurationContractTests
     {
-        public static IEnumerable<object[]> InstancesToKeepEnumValues => new List<object[]>
+        public static IEnumerable<object[]> InstancesToKeepComboBoxIndexes => new List<object[]>
         {
             new object[] { HashType.Bin, 0 },
             new object[] { HashType.Vlt, 1 },
@@ -28,6 +29,21 @@ namespace NFSRaiderTests
             new object[] { CaseOptions.Uppercase, 1 },
             new object[] { CaseOptions.Lowercase, 2 },
             new object[] { CaseOptions.All, 3 },
+        };
+
+        public static IEnumerable<object[]> InstancesToKeepResultsFileValues => new List<object[]>
+        {
+            new object[] { NumericBase.Hexadecimal, "0x" },
+            new object[] { NumericBase.Decimal, "0d" },
+            new object[] { NumericBase.Octal, "0o" },
+            new object[] { NumericBase.Binary, "0b" },
+            new object[] { HashStatus.Unknown, "HASH_UNKNOWN" },
+            new object[] { HashStatus.Unresolved, "HASH_UNRESOLVED" },
+            new object[] { HashType.Bin, "BIN" },
+            new object[] { HashType.Vlt, "VLT" },
+            new object[] { HashType.Vlt64, "VLT64" },
+            new object[] { HashType.VltBin, "VLT+BIN" },
+            new object[] { HashType.VltVlt, "VLT+VLT" },
         };
 
         [Fact]
@@ -65,10 +81,17 @@ namespace NFSRaiderTests
         }
 
         [Theory]
-        [MemberData(nameof(InstancesToKeepEnumValues))]
-        public void ShouldKeepEnumValues(Enum value, int expected)
+        [MemberData(nameof(InstancesToKeepComboBoxIndexes))]
+        public void ShouldKeepComboBoxIndexes(Enum value, int expected)
         {
-            Assert.Equal(expected, Convert.ToInt32(value));
+            Assert.Equal(expected, Array.IndexOf(Enum.GetValues(value.GetType()), value));
+        }
+
+        [Theory]
+        [MemberData(nameof(InstancesToKeepResultsFileValues))]
+        public void ShouldKeepResultsFileValues(Enum value, string expected)
+        {
+            Assert.Equal(expected, value is HashType ? value.GetDisplayName() : value.GetEnumMemberValue());
         }
     }
 }

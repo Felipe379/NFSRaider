@@ -12,19 +12,19 @@ namespace NFSRaiderTests
     {
         public static IEnumerable<object[]> InstancesToGroupByHashes => new List<object[]>
         {
-            new object[] { false, new[] { "0x00000001 - A", "0x00000001 - B", "0x00000002 - C", "0x00000001 - HASH_UNRESOLVED (meta)" }, "Known" },
-            new object[] { true, new[] { "0x00000001 - HASH_UNRESOLVED (meta) / A / B", "0x00000002 - C" }, "Unresolved|Known" },
+            new object[] { false, new[] { "0x00000001 - A", "0x00000001 - B", "0x00000002 - C", "0x00000001 - HASH_UNRESOLVED" }, "Known" },
+            new object[] { true, new[] { "0x00000001 - HASH_UNRESOLVED / A / B", "0x00000002 - C" }, "Unresolved|Known" },
         };
 
         public static IEnumerable<object[]> InstancesToSeparateOrIgnoreUnmatchingStrings => new List<object[]>
         {
-            new object[] { false, false, new[] { "0x00000001 - XW_1L (TRUNCATED - BIN) / XW_1LA / TRN_X / XW_1LB / xw_1lc" } },
-            new object[] { true, false, new[] { "0x00000001 - XW_1L (TRUNCATED - BIN) / XW_1LA / XW_1LB", "0x00000001 - TRN_X / xw_1lc" } },
-            new object[] { false, true, new[] { "0x00000001 - XW_1L (TRUNCATED - BIN) / XW_1LA / XW_1LB" } },
-            new object[] { true, true, new[] { "0x00000001 - XW_1L (TRUNCATED - BIN) / XW_1LA / XW_1LB" } },
+            new object[] { false, false, new[] { "0x00000001 - XW_1L / XW_1LA / TRN_X / XW_1LB / xw_1lc" } },
+            new object[] { true, false, new[] { "0x00000001 - XW_1L / XW_1LA / XW_1LB", "0x00000001 - TRN_X / xw_1lc" } },
+            new object[] { false, true, new[] { "0x00000001 - XW_1L / XW_1LA / XW_1LB" } },
+            new object[] { true, true, new[] { "0x00000001 - XW_1L / XW_1LA / XW_1LB" } },
         };
 
-        public static IEnumerable<object[]> InstancesToAppendLikeAFullBuild => new[] { ((ResultsColumn?)null, false), (ResultsColumn.Hash, false), (ResultsColumn.Hash, true) }
+        public static IEnumerable<object[]> InstancesToAppendLikeAFullBuild => new[] { ((ResultsColumn?)null, false), (ResultsColumn.Hash, false), (ResultsColumn.Hash, true), (ResultsColumn.String, false), (ResultsColumn.String, true), (ResultsColumn.Status, false) }
             .SelectMany(sort => new[] { false, true }
                 .SelectMany(ignoreRepeatedStrings => new[] { (false, false, false), (true, false, false), (true, true, false), (true, false, true), (true, true, true) }
                     .Select(grouping => new object[] { sort.Item1, sort.Item2, ignoreRepeatedStrings, grouping.Item1, grouping.Item2, grouping.Item3 })));
@@ -38,13 +38,13 @@ namespace NFSRaiderTests
                 Known(3, "XW_A"),
                 Known(1, "B"),
                 Known(3, "TRN_B"),
-                Unresolved(2, "HASH_UNRESOLVED (meta)", null),
-                Unresolved(3, "XW_ (TRUNCATED - BIN)", "XW_"),
+                Unresolved(2, "HASH_UNRESOLVED", null, "meta"),
+                Unresolved(3, "XW_", "XW_"),
                 Known(2, "C"),
                 Known(4, "B"),
                 Known(3, "XW_C"),
                 Known(1, "D"),
-                Unresolved(3, "OTHER (TRUNCATED - BIN)", "TRN"),
+                Unresolved(3, "TRN", "TRN"),
                 Known(5, "XW_A"),
                 Known(0, "E"),
             };
@@ -54,30 +54,36 @@ namespace NFSRaiderTests
 
             var actual = new ResultsList();
             actual.Build(results.Take(2), options);
-            var appended = true;
 
             foreach (var chunk in results.Skip(2).Chunk(3))
             {
-                appended &= actual.TryAppend(chunk, options);
+                Assert.True(actual.TryAppend(chunk, options));
             }
 
-            if (!appended)
-                actual.Build(results, options);
-
-            Assert.Equal(expected.GetExportLines(), actual.GetExportLines());
-            Assert.Equal(Texts(expected), Texts(actual));
             Assert.Equal(Enum.GetValues<HashStatus>().Select(expected.CountOf), Enum.GetValues<HashStatus>().Select(actual.CountOf));
-            Assert.Equal(!(ignoreRepeatedStrings && sortColumn == ResultsColumn.Hash && sortDescending), appended);
+
+            if (actual.IsSortPending)
+                actual.ApplySort();
+
+            Assert.Equal(Joined(expected), Joined(actual));
+            Assert.Equal(Texts(expected), Texts(actual));
         }
 
         [Fact]
-        public void ShouldNotAppendWhenSortingByStringOrWhenOptionsChanged()
+        public void ShouldKeepRowsUntilTheSortIsAppliedAndNotAppendWhenOptionsChanged()
         {
             var resultsList = new ResultsList();
-            resultsList.Build(new[] { Known(1, "A") }, new ResultsListOptions { SortColumn = ResultsColumn.String });
+            var options = new ResultsListOptions { SortColumn = ResultsColumn.String };
+            resultsList.Build(new[] { Known(2, "B") }, options);
 
-            Assert.False(resultsList.TryAppend(new[] { Known(2, "B") }, new ResultsListOptions { SortColumn = ResultsColumn.String }));
-            Assert.False(resultsList.TryAppend(new[] { Known(2, "B") }, new ResultsListOptions()));
+            Assert.True(resultsList.TryAppend(new[] { Known(1, "A") }, options));
+            Assert.Equal((1, 2), (resultsList.Rows.Count, resultsList.CountOf(HashStatus.Known)));
+
+            resultsList.ApplySort();
+
+            Assert.Equal(new[] { "0x00000001", "0x00000002" }, resultsList.GetHashes(new[] { 0, 1 }));
+            Assert.False(resultsList.IsSortPending);
+            Assert.False(resultsList.TryAppend(new[] { Known(3, "C") }, new ResultsListOptions()));
         }
 
         [Theory]
@@ -95,10 +101,43 @@ namespace NFSRaiderTests
                 Known(1, "B", HashType.Vlt),
                 Unresolved(2, "X", null),
                 Known(3, "A"),
-                new RaiderResult { Hash = 4, Value = "HASH_UNKNOWN", Status = HashStatus.Unknown },
+                new RaiderResult { Hash = 4, Value = "HASH_UNKNOWN", Status = HashStatus.Unknown, HashType = HashType.Bin },
             }, new ResultsListOptions { SortColumn = column, SortDescending = descending });
 
             Assert.Equal(expected.Select(c => $"0x{c:X8}"), resultsList.GetHashes(Enumerable.Range(0, resultsList.Rows.Count)));
+        }
+
+        [Fact]
+        public void ShouldKeepUnmatchingGroupsNextToTheirHashAndIgnoreOnlyRepeatedKnownStrings()
+        {
+            var resultsList = new ResultsList();
+
+            resultsList.Build(new[] { Unresolved(1, "XW_", "XW_"), Known(1, "TRN_A"), Unresolved(2, "HASH_UNRESOLVED", null), Known(2, "B"), Unresolved(3, "HASH_UNRESOLVED", null), Known(3, "B") },
+                new ResultsListOptions { GroupByHashes = true, SeparateUnmatching = true, IgnoreRepeatedStrings = true, SortColumn = ResultsColumn.Status });
+
+            Assert.Equal(new[] { "0x00000001 - XW_", "0x00000001 - TRN_A", "0x00000002 - HASH_UNRESOLVED / B", "0x00000003 - HASH_UNRESOLVED" }, Joined(resultsList));
+        }
+
+        [Fact]
+        public void ShouldChangeTheSortWithoutRebuildingOnlyWhenTheResultIsTheSameAsAFullBuild()
+        {
+            var results = new[] { Known(1, "B"), Known(2, "A"), Unresolved(1, "X", null), Known(3, "A"), Known(1, "A") };
+            var resultsList = new ResultsList();
+            resultsList.Build(results, new ResultsListOptions { GroupByHashes = true });
+
+            foreach (var descending in new[] { false, true })
+            {
+                var options = new ResultsListOptions { GroupByHashes = true, SortColumn = ResultsColumn.String, SortDescending = descending };
+                var expected = new ResultsList();
+                expected.Build(results, options);
+
+                Assert.True(resultsList.TryChangeSort(options));
+                resultsList.ApplySort();
+                Assert.Equal(Texts(expected), Texts(resultsList));
+            }
+
+            Assert.False(resultsList.TryChangeSort(new ResultsListOptions { GroupByHashes = true, SortColumn = ResultsColumn.Status }));
+            Assert.False(resultsList.TryChangeSort(new ResultsListOptions { GroupByHashes = true }));
         }
 
         [Theory]
@@ -112,10 +151,10 @@ namespace NFSRaiderTests
                 Known(1, "A"),
                 Known(1, "B"),
                 Known(2, "C"),
-                Unresolved(1, "HASH_UNRESOLVED (meta)", null),
+                Unresolved(1, "HASH_UNRESOLVED", null, "meta"),
             }, new ResultsListOptions { GroupByHashes = groupByHashes });
 
-            Assert.Equal(expected, resultsList.GetExportLines());
+            Assert.Equal(expected, Joined(resultsList));
             Assert.Equal(expectedFirstStatus, resultsList.GetCellText(0, ResultsColumn.Status));
         }
 
@@ -128,14 +167,28 @@ namespace NFSRaiderTests
 
             resultsList.Build(new[]
             {
-                Unresolved(1, "XW_1L (TRUNCATED - BIN)", "XW_1L"),
+                Unresolved(1, "XW_1L", "XW_1L"),
                 Known(1, "XW_1LA"),
                 Known(1, "TRN_X"),
-                Unresolved(2, "HASH_UNRESOLVED (meta)", null),
-                new RaiderResult { Hash = 3, Value = "HASH_UNKNOWN", Status = HashStatus.Unknown },
+                Unresolved(2, "HASH_UNRESOLVED", null, "meta"),
+                new RaiderResult { Hash = 3, Value = "HASH_UNKNOWN", Status = HashStatus.Unknown, HashType = HashType.Bin },
             }, new ResultsListOptions { GroupByHashes = groupByHashes, SeparateUnmatching = true });
 
             Assert.Equal((1, 1, 1), (resultsList.CountOf(HashStatus.Known), resultsList.CountOf(HashStatus.Unresolved), resultsList.CountOf(HashStatus.Unknown)));
+        }
+
+        [Theory]
+        [InlineData(false, false, 5)]
+        [InlineData(true, false, 5)]
+        [InlineData(true, true, 3)]
+        public void ShouldCountTheDifferentKnownStringsOfEachHashAndTypeThatCollide(bool groupByHashes, bool ignoreUnmatching, int expected)
+        {
+            var resultsList = new ResultsList();
+
+            resultsList.Build(new[] { Known(1, "A"), Known(1, "A"), Known(2, "XW_A"), Known(2, "TRN_B"), Unresolved(2, "XW_", "XW_"), Known(3, "C"), Known(4, "D"), Known(4, "E"), Known(4, "F"), Known(5, "G"), Known(5, "H", HashType.Vlt) },
+                new ResultsListOptions { GroupByHashes = groupByHashes, IgnoreUnmatching = ignoreUnmatching });
+
+            Assert.Equal(expected, resultsList.CollidingStrings);
         }
 
         [Theory]
@@ -146,15 +199,14 @@ namespace NFSRaiderTests
 
             resultsList.Build(new[]
             {
-                Unresolved(1, "XW_1L (TRUNCATED - BIN)", "XW_1L"),
+                Unresolved(1, "XW_1L", "XW_1L"),
                 Known(1, "XW_1LA"),
                 Known(1, "TRN_X"),
                 Known(1, "XW_1LB"),
                 Known(1, "xw_1lc"),
             }, new ResultsListOptions { GroupByHashes = true, SeparateUnmatching = separateUnmatching, IgnoreUnmatching = ignoreUnmatching });
 
-            Assert.Equal(expected, resultsList.GetExportLines());
-
+            Assert.Equal(expected, Joined(resultsList));
         }
 
         [Fact]
@@ -162,15 +214,33 @@ namespace NFSRaiderTests
         {
             var resultsList = BuildGrouped();
 
-            Assert.Equal(new[] { "[+] 2|0x00000001|BIN|A|Known", "|0x00000002|BIN|C|Known" }, Texts(resultsList));
+            Assert.Equal(new[] { "1 [+] (2)|0x00000001|BIN|Known||A", "2|0x00000002|BIN|Known||C" }, Texts(resultsList));
 
             Assert.True(resultsList.Toggle(0));
-            Assert.Equal(new[] { "[-] 2|0x00000001|BIN|(collisions)|Known", "|0x00000001|BIN|    A|Known", "|0x00000001|BIN|    B|Known", "|0x00000002|BIN|C|Known" }, Texts(resultsList));
+            Assert.Equal(new[] { "1 [-] (2)|0x00000001|BIN|Known||A", "    1|0x00000001|BIN|Known||    A", "    2|0x00000001|BIN|Known||    B", "2|0x00000002|BIN|Known||C" }, Texts(resultsList));
 
             Assert.True(resultsList.Collapse(2, out var headerRow));
             Assert.Equal(0, headerRow);
             Assert.Equal(2, resultsList.Rows.Count);
             Assert.False(resultsList.Toggle(1));
+        }
+
+        [Fact]
+        public void ShouldNumberRowsKeepExtraUnresolvedAsChildrenAndMarkTheOnesWithInfo()
+        {
+            var results = new[] { Unresolved(1, "X", null, "meta"), Known(1, "A"), Unresolved(1, "Y", null, "other"), Known(2, "B") };
+            var resultsList = new ResultsList();
+
+            resultsList.Build(results, new ResultsListOptions { GroupByHashes = true });
+            resultsList.Toggle(0);
+
+            Assert.Equal(new[] { "1* [-] (2)|X|meta", "    1|    A|", "    2*|    Y|other", "2|B|" }, Enumerable.Range(0, resultsList.Rows.Count)
+                .Select(row => $"{resultsList.GetRowText(row)}|{resultsList.GetCellText(row, ResultsColumn.String)}|{resultsList.GetCellText(row, ResultsColumn.Info)}"));
+
+            resultsList.Build(results, new ResultsListOptions());
+
+            Assert.Equal(new[] { "1*", "2", "3*", "4" }, Enumerable.Range(0, resultsList.Rows.Count).Select(resultsList.GetRowText));
+            Assert.Equal(new[] { 2 }, resultsList.FindAll("oth", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -192,16 +262,16 @@ namespace NFSRaiderTests
         }
 
         [Fact]
-        public void ShouldExportRowsAsDisplayed()
+        public void ShouldWriteOneLinePerResultOfTheRowsWithTheGivenColumns()
         {
             var resultsList = BuildGrouped();
+            var columns = new[] { ResultsColumn.Hash, ResultsColumn.Type, ResultsColumn.String };
 
-            Assert.Equal(new[] { "0x00000001 - A / B", "0x00000002 - C" }, resultsList.GetExportLines());
+            Assert.Equal(new[] { "0x00000001 :: BIN :: A", "0x00000001 :: BIN :: B", "0x00000002 :: BIN :: C" }, resultsList.GetLines(columns));
 
             resultsList.Toggle(0);
 
-            Assert.Equal(new[] { "0x00000001 - A", "0x00000001 - B", "0x00000002 - C" }, resultsList.GetExportLines());
-            Assert.Equal(new[] { "0x00000001 - A", "0x00000002 - C" }, resultsList.GetExportLines(new[] { 3, 1, 0 }));
+            Assert.Equal(new[] { "0x00000001 :: BIN :: A", "0x00000002 :: BIN :: C" }, resultsList.GetLines(new[] { 3, 1, 0 }, columns));
         }
 
         [Fact]
@@ -211,12 +281,38 @@ namespace NFSRaiderTests
 
             Assert.Equal(new[] { "0x00000001", "0x00000002" }, resultsList.GetHashes(new[] { 1, 0 }));
             Assert.Equal(new[] { "A", "B", "C" }, resultsList.GetStrings(new[] { 0, 1 }));
-            Assert.Equal(new[] { "A / B", "C" }, resultsList.GetJoinedStrings(new[] { 0, 1 }));
+            Assert.Equal(new[] { "BIN", "BIN" }, resultsList.GetTypes(new[] { 1, 0 }));
+            Assert.Equal(new[] { "Known", "Known" }, resultsList.GetStatuses(new[] { 1, 0 }));
 
             resultsList.Toggle(0);
 
             Assert.Equal(new[] { "A" }, resultsList.GetStrings(new[] { 0, 1 }));
-            Assert.Equal(new[] { "A" }, resultsList.GetJoinedStrings(new[] { 0, 1 }));
+        }
+
+        [Fact]
+        public void ShouldCopyGroupValuesOfTheSelectedHeaders()
+        {
+            var resultsList = new ResultsList();
+
+            resultsList.Build(new[] { Known(1, "A"), Known(1, "B"), Unresolved(1, "X", null, "meta"), Known(2, "C"), Known(3, "D"), Known(3, "E") }, new ResultsListOptions { GroupByHashes = true });
+
+            Assert.True(resultsList.HasGroupHeader(new[] { 0, 2 }));
+            Assert.False(resultsList.HasGroupHeader(new[] { 1 }));
+            Assert.Equal(new[] { "X", "C", "D" }, resultsList.GetHeaderStrings(new[] { 0, 1, 2 }));
+            Assert.Equal(new[] { "X", "A", "B", "C", "D", "E" }, resultsList.GetGroupStrings(new[] { 0, 1, 2 }));
+            Assert.Equal(new[] { "X / A / B", "C", "D / E" }, resultsList.GetJoinedGroupStrings(new[] { 0, 1, 2 }));
+
+            resultsList.Toggle(0);
+
+            Assert.Equal(new[] { "X", "A" }, resultsList.GetHeaderStrings(new[] { 0, 1 }));
+            Assert.Equal(new[] { "X", "A", "B" }, resultsList.GetGroupStrings(new[] { 0, 1 }));
+            Assert.Equal(new[] { "X / A / B" }, resultsList.GetJoinedGroupStrings(new[] { 0, 1 }));
+            Assert.Equal(new[] { "A", "B" }, resultsList.GetGroupStrings(new[] { 1, 2 }));
+
+            Assert.True(resultsList.Expand(4));
+            Assert.Equal("E", resultsList.GetCellText(6, ResultsColumn.String).Trim());
+            Assert.True(resultsList.Collapse(6, out var headerRow));
+            Assert.Equal((4, 5), (headerRow, resultsList.Rows.Count));
         }
 
         [Fact]
@@ -224,15 +320,13 @@ namespace NFSRaiderTests
         {
             var resultsList = new ResultsList();
 
-            resultsList.Build(new[] { Known(1, "A"), Known(1, "B", HashType.Vlt), Known(1, "C", HashType.Vlt64), Known(1, "D") },
-                new ResultsListOptions { GroupByHashes = true, Format = "(TYPE) 0x(HASH) - (STRING)" });
+            resultsList.Build(new[] { Known(1, "A"), Known(1, "B", HashType.Vlt), Known(1, "C", HashType.Vlt64), Known(1, "D") }, new ResultsListOptions { GroupByHashes = true });
 
-            Assert.Equal(new[] { "BIN|VLT 0x00000001 - A / B / D", "VLT64 0x0000000000000001 - C" }, resultsList.GetExportLines());
+            Assert.Equal(new[] { "0x00000001 - A / B / D", "0x0000000000000001 - C" }, Joined(resultsList));
             Assert.Equal("BIN|VLT", resultsList.GetCellText(0, ResultsColumn.Type));
 
             resultsList.Toggle(0);
 
-            Assert.Equal(new[] { "BIN 0x00000001 - A", "VLT 0x00000001 - B", "BIN 0x00000001 - D", "VLT64 0x0000000000000001 - C" }, resultsList.GetExportLines());
             Assert.Equal("VLT", resultsList.GetCellText(2, ResultsColumn.Type));
         }
 
@@ -246,8 +340,15 @@ namespace NFSRaiderTests
 
         private static IEnumerable<string> Texts(ResultsList resultsList)
         {
-            return Enumerable.Range(0, resultsList.Rows.Count).Select(row => string.Join("|", new[] { resultsList.GetGroupText(row) }
+            return Enumerable.Range(0, resultsList.Rows.Count).Select(row => string.Join("|", new[] { resultsList.GetRowText(row) }
                 .Concat(Enum.GetValues<ResultsColumn>().Select(column => resultsList.GetCellText(row, column)))));
+        }
+
+        private static IEnumerable<string> Joined(ResultsList resultsList)
+        {
+            return Enumerable.Range(0, resultsList.Rows.Count)
+                .Where(row => resultsList.Rows[row].IsHeader)
+                .Select(row => resultsList.GetHashes(new[] { row })[0] + " - " + resultsList.GetJoinedGroupStrings(new[] { row })[0]);
         }
 
         private static RaiderResult Known(ulong hash, string value, HashType hashType = HashType.Bin)
@@ -255,9 +356,9 @@ namespace NFSRaiderTests
             return new RaiderResult { Hash = hash, Value = value, Status = HashStatus.Known, HashType = hashType };
         }
 
-        private static RaiderResult Unresolved(ulong hash, string value, string knownStart)
+        private static RaiderResult Unresolved(ulong hash, string value, string knownStart, string info = null)
         {
-            return new RaiderResult { Hash = hash, Value = value, KnownStart = knownStart, Status = HashStatus.Unresolved };
+            return new RaiderResult { Hash = hash, Value = value, KnownStart = knownStart, Info = info, Status = HashStatus.Unresolved, HashType = HashType.Bin };
         }
     }
 }

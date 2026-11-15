@@ -1,9 +1,10 @@
 ﻿using NFSRaider;
 using NFSRaider.Case;
-using NFSRaider.Consts;
 using NFSRaider.Enums;
 using NFSRaider.Hash;
 using NFSRaider.Keys;
+using NFSRaider.Keys.UnresolvedKeys;
+using NFSRaider.Results;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -64,10 +65,10 @@ namespace NFSRaiderTests
         public void ShouldSeparateKnownUnresolvedAndUnknownHashes(bool completed)
         {
             var keyValuePairs = new Dictionary<ulong, List<string>> { { 1UL, new List<string> { "known", "collision" } } };
-            var unresolvedKeyValuePairs = new Dictionary<ulong, List<(string Value, string KnownStart)>>
+            var unresolvedKeyValuePairs = new Dictionary<ulong, List<RaiderResult>>
             {
-                { 1UL, new List<(string Value, string KnownStart)> { ("HASH_UNRESOLVED (meta)", null) } },
-                { 2UL, new List<(string Value, string KnownStart)> { ("XW_START (TRUNCATED - BIN)", "XW_START"), ("HASH_UNRESOLVED (other)", null) } },
+                { 1UL, new List<RaiderResult> { Unresolved(1UL, "HASH_UNRESOLVED", null) } },
+                { 2UL, new List<RaiderResult> { Unresolved(2UL, "XW_START", "XW_START"), Unresolved(2UL, "HASH_UNRESOLVED", null) } },
             };
             var results = new List<RaiderResult>();
 
@@ -75,15 +76,15 @@ namespace NFSRaiderTests
 
             var expected = new List<(ulong, string, string, HashStatus)>
             {
-                (1UL, "HASH_UNRESOLVED (meta)", null, HashStatus.Unresolved),
+                (1UL, "HASH_UNRESOLVED", null, HashStatus.Unresolved),
                 (1UL, "known", null, HashStatus.Known),
                 (1UL, "collision", null, HashStatus.Known),
-                (2UL, "XW_START (TRUNCATED - BIN)", "XW_START", HashStatus.Unresolved),
-                (2UL, "HASH_UNRESOLVED (other)", null, HashStatus.Unresolved),
+                (2UL, "XW_START", "XW_START", HashStatus.Unresolved),
+                (2UL, "HASH_UNRESOLVED", null, HashStatus.Unresolved),
             };
 
             if (completed)
-                expected.Add((3UL, RaiderConsts.HashUnknown, null, HashStatus.Unknown));
+                expected.Add((3UL, "HASH_UNKNOWN", null, HashStatus.Unknown));
 
             Assert.Equal(expected, results.Select(r => (r.Hash, r.Value, r.KnownStart, r.Status)));
         }
@@ -97,18 +98,48 @@ namespace NFSRaiderTests
             var cachedHash = hashFactory.Hash("NOT_IN_ANY_KEY_FILE_cached");
             var unresolvedHash = 0xFEDCBA98UL;
             var keysCache = new KeysCache();
-            keysCache.Store(new[] { "NOT_IN_ANY_KEY_FILE_cached" }, new HashSet<string> { $"0x{unresolvedHash:x8}\tcached metadata", $"0x{unresolvedHash:x8}\tTRUNCATED - BIN\tXW_START" },
-                cachedUseMainKeys, false, false, null);
+            var cachedUnresolved = new[] { Unresolved(unresolvedHash, "HASH_UNRESOLVED", null, "cached metadata"), Unresolved(unresolvedHash, "XW_START", "XW_START"), Unresolved(unresolvedHash, "OTHER_TYPE", null, hashType: HashType.Vlt) };
+            keysCache.Store(new[] { "NOT_IN_ANY_KEY_FILE_cached" }, cachedUnresolved.ToList(), cachedUseMainKeys, false, false, null);
 
             var keyValuePairs = new Dictionary<ulong, List<string>>();
-            var unresolvedKeyValuePairs = new Dictionary<ulong, List<(string Value, string KnownStart)>>();
+            var unresolvedKeyValuePairs = new Dictionary<ulong, List<RaiderResult>>();
             new BuildKeys(hashFactory, CaseFactory.GetCaseType(CaseOptions.None), false, false, false, 1, keysCache)
                 .GetKeyValue(new HashSet<ulong> { cachedHash, unresolvedHash }, keyValuePairs, unresolvedKeyValuePairs);
 
             Assert.Equal(expectedFromCache, keyValuePairs.ContainsKey(cachedHash));
-            Assert.Equal(expectedFromCache, unresolvedKeyValuePairs.TryGetValue(unresolvedHash, out var unresolved) &&
-                unresolved.OrderBy(c => c.Value).SequenceEqual(new[] { ("HASH_UNRESOLVED (cached metadata)", (string)null), ("XW_START (TRUNCATED - BIN)", "XW_START") }));
+            Assert.Equal(expectedFromCache, unresolvedKeyValuePairs.TryGetValue(unresolvedHash, out var unresolved) && unresolved.SequenceEqual(cachedUnresolved.Take(2)));
             Assert.True(keysCache.Matches(false, false, false, null));
+        }
+
+        [Fact]
+        public void ShouldKeepKnownUnresolvedKeysAsWrittenWhenForcingTheCase()
+        {
+            var hashFactory = HashFactory.GetHashType(HashType.Bin);
+            var hash = hashFactory.Hash("mixedCase");
+            var keysCache = new KeysCache();
+            keysCache.Store(Array.Empty<string>(), new List<RaiderResult> { new RaiderResult { Hash = hash, Value = "mixedCase", Status = HashStatus.Known, HashType = HashType.Bin } }, false, false, false, null);
+
+            var keyValuePairs = new Dictionary<ulong, List<string>>();
+            new BuildKeys(hashFactory, CaseFactory.GetCaseType(CaseOptions.Uppercase), false, false, false, 1, keysCache)
+                .GetKeyValue(new HashSet<ulong> { hash }, keyValuePairs, new Dictionary<ulong, List<RaiderResult>>());
+
+            Assert.Equal(new[] { "mixedCase" }, keyValuePairs[hash]);
+        }
+
+        [Fact]
+        public void ShouldReadTheUnresolvedKeysFilesWithoutSkippingLines()
+        {
+            var summary = new ResultsFileSummary();
+
+            var actual = new BuildUnresolvedKeys().GetUnresolvedKeys(summary: summary);
+
+            Assert.NotEmpty(actual);
+            Assert.Empty(summary.Skipped);
+        }
+
+        private static RaiderResult Unresolved(ulong hash, string value, string knownStart, string info = null, HashType hashType = HashType.Bin)
+        {
+            return new RaiderResult { Hash = hash, Value = value, KnownStart = knownStart, Info = info, Status = HashStatus.Unresolved, HashType = hashType };
         }
     }
 }

@@ -117,12 +117,22 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="TxtVariations.Text" xml:space="preserve">
-    <value>A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,0,1,2,3,4,5,6,7,8,9,_, ,!,",#,$,%,&amp;,',(,),*,+,-,.,/,:,;,&lt;,=,&gt;,?,@,[,\\,],^,´,`,¨,{,|,},~,\,€,£,¥,¢,§,°,ª,º,Ç,Á,À,Â,Ã,Ä,É,Ê,È,Ë,Í,Ì,Î,Ï,Ó,Ò,Ô,Õ,Ö,Ú,Ù,Û,Ü,Ñ,ç,á,à,â,ã,ä,é,ê,è,ë,í,ì,î,ï,ó,ò,ô,õ,ö,ú,ù,û,ü,ñ</value>
-  </data>
   <metadata name="ToolTipNFSRaider.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
     <value>17, 17</value>
   </metadata>
+  <data name="TxtVariations.Text" xml:space="preserve">
+    <value>A,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z,a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p,q,r,s,t,u,v,w,x,y,z,0,1,2,3,4,5,6,7,8,9,_, ,!,",#,$,%,&amp;,',(,),*,+,-,.,/,:,;,&lt;,=,&gt;,?,@,[,\\,],^,´,`,¨,{,|,},~,\,€,£,¥,¢,§,°,ª,º,Ç,Á,À,Â,Ã,Ä,É,Ê,È,Ë,Í,Ì,Î,Ï,Ó,Ò,Ô,Õ,Ö,Ú,Ù,Û,Ü,Ñ,ç,á,à,â,ã,ä,é,ê,è,ë,í,ì,î,ï,ó,ò,ô,õ,ö,ú,ù,û,ü,ñ</value>
+  </data>
+  <data name="LblPrefixes.ToolTip" xml:space="preserve">
+    <value>Use comma (,) or a new line to separate each prefix.
+If you want to use comma (,) you must escape it (\,). Same goes for backslash (\), you must escape it (\\).
+An empty entry also tries without prefix: an empty line, a comma at the end of a line or a new line at the end of the list all count as an empty entry.</value>
+  </data>
+  <data name="LblSuffixes.ToolTip" xml:space="preserve">
+    <value>Use comma (,) or a new line to separate each suffix.
+If you want to use comma (,) you must escape it (\,). Same goes for backslash (\), you must escape it (\\).
+An empty entry also tries without suffix: an empty line, a comma at the end of a line or a new line at the end of the list all count as an empty entry.</value>
+  </data>
   <data name="LblVariations.ToolTip" xml:space="preserve">
     <value>Use comma (,) or a new line to separate each variation.
 If you want to use comma (,) you must escape it (\,). Same goes for backslash (\), you must escape it (\\).
@@ -141,7 +151,15 @@ Where:
 3: Stands for Maximum amount of variations.
 0: Stands for the current GenerateOption (0 = WithoutRepetition, 1 = WithRepetition)</value>
   </data>
+  <data name="LblWordsBetweenVariations.ToolTip" xml:space="preserve">
+    <value>Use comma (,) to separate each word between variations. A new line is not a separator here, it becomes part of the word.
+If you want to use comma (,) you must escape it (\,). Same goes for backslash (\), you must escape it (\\).
+Leave it empty to join the variations without a word between them. An empty entry (e.g. a comma at the end) also joins them without a word.</value>
+  </data>
   <metadata name="menuStrip1.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
     <value>163, 17</value>
+  </metadata>
+  <metadata name="$this.TrayHeight" type="System.Int32, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089">
+    <value>25</value>
   </metadata>
 </root>

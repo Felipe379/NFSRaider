@@ -38,11 +38,6 @@ namespace NFSRaiderTests
             new object[] { "0b101", 2, 5UL },
         };
 
-        public static IEnumerable<object[]> InstancesToClassifyHashByLength => new List<object[]>
-        {
-            new object[] { "ABCDEF12", true, false },
-            new object[] { "0000000000001BC0", false, true },
-        };
 
         public static IEnumerable<object[]> InstancesToReverseHashCorrectly => new List<object[]>
         {
@@ -64,13 +59,6 @@ namespace NFSRaiderTests
             Assert.Equal(expected, Hashes.Parse(hash, numericBase));
         }
 
-        [Theory]
-        [MemberData(nameof(InstancesToClassifyHashByLength))]
-        public void ShouldClassifyHashByLength(string hash, bool expectedHash32, bool expectedHash64)
-        {
-            Assert.Equal(expectedHash32, Hashes.IsHash32(hash, 16));
-            Assert.Equal(expectedHash64, Hashes.IsHash64(hash, 16));
-        }
 
         [Theory]
         [MemberData(nameof(InstancesToReverseHashCorrectly))]

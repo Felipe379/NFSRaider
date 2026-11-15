@@ -11,10 +11,6 @@ namespace NFSRaider.Helpers
         private static readonly Regex Hash32Octal = new(@"^(((0o)|(0O)){0,1}[0-7]{1,11})$", RegexOptions.Compiled);
         private static readonly Regex Hash32Binary = new(@"^(((0b)|(0B)){0,1}[0-1]{1,32})$", RegexOptions.Compiled);
 
-        private static readonly Regex Hash64Hexadecimal = new(@"^(((0x)|(0X)){0,1}[0-9a-fA-F]{9,16})$", RegexOptions.Compiled);
-        private static readonly Regex Hash64Decimal = new(@"^(((0d)|(0D)){0,1}[0-9]{11,20})$", RegexOptions.Compiled);
-        private static readonly Regex Hash64Octal = new(@"^(((0o)|(0O)){0,1}[0-7]{12,22})$", RegexOptions.Compiled);
-        private static readonly Regex Hash64Binary = new(@"^(((0b)|(0B)){0,1}[0-1]{33,64})$", RegexOptions.Compiled);
 
         private static readonly Regex HashAnyLengthHexadecimal = new(@"^(((0x)|(0X)){0,1}[0-9a-fA-F]{1,16})$", RegexOptions.Compiled);
         private static readonly Regex HashAnyLengthDecimal = new(@"^(((0d)|(0D)){0,1}[0-9]{1,20})$", RegexOptions.Compiled);
@@ -71,19 +67,6 @@ namespace NFSRaider.Helpers
             return regex.IsMatch(hash) && TryParse(hash, numericBase, out var value) && value <= uint.MaxValue;
         }
 
-        public static bool IsHash64(string hash, int numericBase)
-        {
-            var regex = numericBase switch
-            {
-                16 => Hash64Hexadecimal,
-                10 => Hash64Decimal,
-                8 => Hash64Octal,
-                2 => Hash64Binary,
-                _ => throw new NotImplementedException(),
-            };
-
-            return regex.IsMatch(hash) && TryParse(hash, numericBase, out _);
-        }
 
         private static bool TryParse(string hash, int numericBase, out ulong value)
         {

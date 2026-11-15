@@ -8,6 +8,7 @@ namespace NFSRaider
         public string Value { get; set; }
         public HashStatus Status { get; set; }
         public string KnownStart { get; set; }
+        public string Info { get; set; }
         public HashType HashType { get; set; }
 
         public bool IsHash64 => HashType == HashType.Vlt64;

@@ -1,5 +1,4 @@
 ﻿using NFSRaider.Case;
-using NFSRaider.Consts;
 using NFSRaider.Enums;
 using NFSRaider.Hash;
 using NFSRaider.Helpers;
@@ -10,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -52,119 +52,19 @@ namespace NFSRaider.Keys
             return keys;
         }
 
-        public Dictionary<ulong, List<(string Value, string KnownStart)>> GetUnresolvedKeys(Game? gameFilter = null, CancellationToken cancellationToken = default)
+        public IEnumerable<RaiderResult> GetUnresolvedKeys(Game? gameFilter = null, CancellationToken cancellationToken = default)
         {
             var unresolvedKeys = _keysCache != null && _keysCache.IsLoaded && _keysCache.GameFilter == gameFilter
                 ? _keysCache.UnresolvedKeys
-                : new BuildUnresolvedKeys().GetKeys(gameFilter, cancellationToken);
+                : new BuildUnresolvedKeys().GetUnresolvedKeys(gameFilter, cancellationToken);
 
-            return ParseUnresolvedKeys(unresolvedKeys);
+            return unresolvedKeys.Where(c => c.HashType == _hashFactory.HashType);
         }
 
-        private Dictionary<ulong, List<(string Value, string KnownStart)>> ParseUnresolvedKeys(HashSet<string> unresolvedKeys)
-        {
-            const int defaultNumericBase = 16;
-
-            var hashes = new Dictionary<ulong, List<(string Value, string KnownStart)>>(unresolvedKeys.Count);
-
-            string hash, metadata, key;
-            int len, i, start, fieldIndex;
-            ulong hashKey;
-
-            void AddHashes(string keyString, string valueString, string metadataString)
-            {
-                hashKey = Convert.ToUInt64(keyString, defaultNumericBase);
-
-                if (string.IsNullOrEmpty(valueString))
-                    valueString = RaiderConsts.HashUnresolved;
-
-                var knownStart = valueString == RaiderConsts.HashUnresolved ? null : valueString;
-
-                if (string.IsNullOrWhiteSpace(metadataString))
-                    metadataString = RaiderConsts.HashUnresolvedEmptyMetadata;
-
-                valueString = $"{valueString} ({metadataString})";
-
-                if (!hashes.TryGetValue(hashKey, out var list))
-                {
-                    list = new List<(string Value, string KnownStart)>();
-                    hashes.Add(hashKey, list);
-                }
-
-                if (!list.Exists(c => c.Value == valueString))
-                    list.Add((valueString, knownStart));
-            }
-
-            foreach (var unresolvedKey in unresolvedKeys)
-            {
-                hash = metadata = key = string.Empty;
-                if (_hashFactory.IsHash64 ? Hashes.IsHash64(unresolvedKey, defaultNumericBase) : Hashes.IsHash32(unresolvedKey, defaultNumericBase))
-                {
-                    hash = unresolvedKey;
-                }
-                else
-                {
-                    len = unresolvedKey.Length;
-                    fieldIndex = 0;
-                    start = 0;
-
-                    for (i = 0; i < len; i++)
-                    {
-                        if (unresolvedKey[i] == '\t')
-                        {
-                            switch (fieldIndex)
-                            {
-                                case 0:
-                                    hash = unresolvedKey[start..i];
-                                    break;
-                                case 1:
-                                    metadata = unresolvedKey[start..i];
-                                    break;
-                                case 2:
-                                    key = unresolvedKey[start..i];
-                                    break;
-                            }
-
-                            fieldIndex++;
-
-                            if (fieldIndex > 2)
-                                break;
-
-                            start = i + 1;
-                        }
-                    }
-
-                    var isHash64 = Hashes.IsHash64(hash, defaultNumericBase);
-                    var isHash32 = Hashes.IsHash32(hash, defaultNumericBase);
-
-                    if (fieldIndex == 0 || (!isHash64 && !isHash32))
-                        continue;
-
-                    if ((_hashFactory.IsHash64 && !isHash64) || (!_hashFactory.IsHash64 && !isHash32))
-                        continue;
-
-                    if (fieldIndex == 1)
-                    {
-                        metadata = unresolvedKey[start..];
-                        key = RaiderConsts.HashUnresolved;
-                    }
-                    else if (fieldIndex == 2)
-                    {
-                        key = unresolvedKey[start..];
-                    }
-                }
-
-                AddHashes(hash, key, metadata);
-            }
-
-            return hashes;
-        }
-
-
-        public void GetKeyValue(HashSet<ulong> targets, Dictionary<ulong, List<string>> keyValuePairs, Dictionary<ulong, List<(string Value, string KnownStart)>> unresolvedKeyValuePairs,
+        public void GetKeyValue(HashSet<ulong> targets, Dictionary<ulong, List<string>> keyValuePairs, Dictionary<ulong, List<RaiderResult>> unresolvedKeyValuePairs,
             Game? gameFilter = null, CancellationToken cancellationToken = default)
         {
-            HashSet<string> unresolvedKeys;
+            List<RaiderResult> unresolvedKeys;
             IEnumerable<string> keys;
 
             if (_keysCache != null && _keysCache.Matches(_useMainKeys, _useUserKeys, _useMergedKeysFile, gameFilter))
@@ -180,7 +80,7 @@ namespace NFSRaider.Keys
                     GC.Collect();
                 }
 
-                unresolvedKeys = new BuildUnresolvedKeys().GetKeys(gameFilter, cancellationToken);
+                unresolvedKeys = new BuildUnresolvedKeys().GetUnresolvedKeys(gameFilter, cancellationToken);
                 var loadedKeys = _useMergedKeysFile
                     ? UseMergedKeysFile()
                     : GetKeys(gameFilter, cancellationToken);
@@ -199,17 +99,40 @@ namespace NFSRaider.Keys
                 GC.Collect();
             }
 
-            foreach (var unresolvedKey in ParseUnresolvedKeys(unresolvedKeys))
-            {
-                if (targets.Contains(unresolvedKey.Key))
-                    unresolvedKeyValuePairs[unresolvedKey.Key] = unresolvedKey.Value;
-            }
-
             ResolveKeys(keys, _hashFactory, _caseFactory, targets, keyValuePairs, cancellationToken);
+
+            foreach (var unresolvedKey in unresolvedKeys)
+            {
+                if (unresolvedKey.HashType != _hashFactory.HashType || !targets.Contains(unresolvedKey.Hash))
+                    continue;
+
+                if (unresolvedKey.Status == HashStatus.Known)
+                {
+                    if (!keyValuePairs.TryGetValue(unresolvedKey.Hash, out var knownValues))
+                    {
+                        knownValues = new List<string>();
+                        keyValuePairs.Add(unresolvedKey.Hash, knownValues);
+                    }
+
+                    if (!knownValues.Contains(unresolvedKey.Value))
+                        knownValues.Add(unresolvedKey.Value);
+
+                    continue;
+                }
+
+                if (!unresolvedKeyValuePairs.TryGetValue(unresolvedKey.Hash, out var values))
+                {
+                    values = new List<RaiderResult>();
+                    unresolvedKeyValuePairs.Add(unresolvedKey.Hash, values);
+                }
+
+                if (!values.Exists(c => c.Value == unresolvedKey.Value && c.Info == unresolvedKey.Info))
+                    values.Add(unresolvedKey);
+            }
         }
 
         public static void AddResults(List<RaiderResult> results, IEnumerable<ulong> hashes, Dictionary<ulong, List<string>> keyValuePairs,
-            Dictionary<ulong, List<(string Value, string KnownStart)>> unresolvedKeyValuePairs, HashType hashType, bool completed)
+            Dictionary<ulong, List<RaiderResult>> unresolvedKeyValuePairs, HashType hashType, bool completed)
         {
             foreach (var hash in hashes)
             {
@@ -217,10 +140,7 @@ namespace NFSRaider.Keys
                 var isKnown = keyValuePairs.TryGetValue(hash, out var values);
 
                 if (isUnresolved)
-                {
-                    foreach (var unresolved in unresolvedValues)
-                        results.Add(new RaiderResult { Hash = hash, Value = unresolved.Value, KnownStart = unresolved.KnownStart, Status = HashStatus.Unresolved, HashType = hashType });
-                }
+                    results.AddRange(unresolvedValues);
 
                 if (isKnown)
                 {
@@ -229,7 +149,7 @@ namespace NFSRaider.Keys
                 }
 
                 if (!isUnresolved && !isKnown && completed)
-                    results.Add(new RaiderResult { Hash = hash, Value = RaiderConsts.HashUnknown, Status = HashStatus.Unknown, HashType = hashType });
+                    results.Add(new RaiderResult { Hash = hash, Value = HashStatus.Unknown.GetEnumMemberValue(), Status = HashStatus.Unknown, HashType = hashType });
             }
         }
 
@@ -282,7 +202,7 @@ namespace NFSRaider.Keys
         {
             var mergedKeys = new HashSet<string>();
             if (!File.Exists(MergedKeysFile))
-                File.Create(MergedKeysFile).Close();
+                File.WriteAllText(MergedKeysFile, string.Empty, new UTF8Encoding(true));
 
             mergedKeys = FileRead.ReadFiles(new List<string> { MergedKeysFile });
 
@@ -294,7 +214,7 @@ namespace NFSRaider.Keys
             var keys = GetKeys(gameFilter, cancellationToken);
             try
             {
-                using (var writer = new StreamWriter(MergedKeysFile))
+                using (var writer = new StreamWriter(MergedKeysFile, false, new UTF8Encoding(true)))
                 {
                     foreach (var key in keys)
                     {

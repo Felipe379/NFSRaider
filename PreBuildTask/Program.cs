@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 
 namespace PreBuildTask
 {
@@ -81,7 +82,7 @@ namespace PreBuildTask
 
                 keysMerged = keysMerged.OrderBy(x => x).ToHashSet();
 
-                File.WriteAllLines(outputFile, keysMerged);
+                File.WriteAllLines(outputFile, keysMerged, new UTF8Encoding(true));
 
                 Console.WriteLine($"{outputFile} created successfully.");
             }
