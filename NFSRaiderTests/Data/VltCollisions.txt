@@ -1,4 +1,4 @@
-0xD377B339 - Aud_Skid_Type / RSNMCHUNK_FERESNAMES
+﻿0xD377B339 - Aud_Skid_Type / RSNMCHUNK_FERESNAMES
 0xB1668622 - AudioSkidMinSlipAngle / DAMAGABLE_OSCULATION
 0x29B9C312 - AutoActivateGPS / car_zprepass_deg_210
 0xCA84C6E6 - BloomDetailRecovery / DrivingGurus

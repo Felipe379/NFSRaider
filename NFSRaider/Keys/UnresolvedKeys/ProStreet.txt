@@ -1,4 +1,4 @@
-#Disculator - Unresolved files
+﻿#Disculator - Unresolved files
 :Hash :: Type :: Info :: String:
 0x1427BE34 :: BIN :: XBOX360 FILE PS DEMO;ALPHA 44 1
 0x205CE415 :: BIN :: XBOX360 FILE PS DEMO;ALPHA 44 1

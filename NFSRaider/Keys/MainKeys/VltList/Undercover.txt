@@ -1,4 +1,4 @@
-./attachments_parts.mtl
+﻿./attachments_parts.mtl
 ./geoms.mtl
 ./skinned_geoms.mtl
 0xCCF0002

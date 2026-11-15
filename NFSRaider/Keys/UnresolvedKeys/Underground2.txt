@@ -1,4 +1,4 @@
-#Disculator - Unresolved files
+﻿#Disculator - Unresolved files
 :Hash :: Type :: Info :: String:
 0x5CEB4E29 :: BIN :: PS2 FILE UG2 DEMO
 0x5CFD66AA :: BIN :: PS2 FILE UG2 DEMO

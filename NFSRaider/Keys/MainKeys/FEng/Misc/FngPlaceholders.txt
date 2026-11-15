@@ -1,4 +1,4 @@
-Button String
+﻿Button String
 1 / 4
 00:00
 Countdown

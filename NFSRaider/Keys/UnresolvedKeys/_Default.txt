@@ -1,4 +1,4 @@
-:Hash :: Type :: Info :: String:
+﻿:Hash :: Type :: Info :: String:
 0x00000000 :: BIN|VLT|VLT+BIN|VLT+VLT :: INVALID 0x32
 0xFFFFFFFF :: BIN|VLT|VLT+BIN|VLT+VLT :: INVALID 0x32
 0x0000000000000000 :: VLT64 :: INVALID 0x64

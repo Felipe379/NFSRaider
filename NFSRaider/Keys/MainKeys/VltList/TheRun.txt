@@ -1,4 +1,4 @@
-ast_one_77_10_pp_rival_1
+﻿ast_one_77_10_pp_rival_1
 ast_one_77_10_pp_stock_1
 ast_one_77_10_pp_stock_2
 ast_one_77_10_pp_stock_3

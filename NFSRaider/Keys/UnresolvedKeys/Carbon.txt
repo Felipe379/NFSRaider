@@ -1,4 +1,4 @@
-#MATERIALS
+﻿#MATERIALS
 :Hash :: Type :: Info :: String:
 0x0f05cdb4 :: BIN :: PLAYER_BEACON_00_A - CARBON ARCADE ONLY
 

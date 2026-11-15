@@ -1,4 +1,4 @@
-Inner_Stripes.tga
+﻿Inner_Stripes.tga
 BasePoly.tga
 FONT_NFS_BODY.ffn
 Gradient_32x32.tga

@@ -1,4 +1,4 @@
-_Array_Amplitude
+﻿_Array_Amplitude
 _Array_ANGLE
 _Array_BlendComponent
 _Array_BlendTime

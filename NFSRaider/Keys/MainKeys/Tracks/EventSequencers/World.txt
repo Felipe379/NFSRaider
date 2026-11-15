@@ -1,4 +1,4 @@
-EBreakerStopCops
+﻿EBreakerStopCops
 ECameraShake
 EDamageLights
 EDynamicRegion

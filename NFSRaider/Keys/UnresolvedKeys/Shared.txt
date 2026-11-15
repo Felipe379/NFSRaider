@@ -1,4 +1,4 @@
-#Cars collision bounds
+﻿#Cars collision bounds
 :Hash :: Type :: Info :: String:
 0x07E2FCFC :: VLT :: CollisionBound NameHash
 0x9D1A5D19 :: VLT :: CollisionBound NameHash
