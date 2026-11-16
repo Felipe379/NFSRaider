@@ -44,5 +44,16 @@ namespace NFSRaider.Keys.MainKeys.PartsLists.Carbon
             "WINDSHIELD_TINT_L3_PEARL INDIGO",
             "WINDSHIELD_TINT_L3_PEARL VIOLET",
         };
+
+        public static readonly List<string> ListRemoved = new List<string>()
+        {
+            "WINDSHIELD_TINT_L1_AQUA",
+            "WINDSHIELD_TINT_L1_GRAPE",
+            "WINDSHIELD_TINT_L1_ORANGE",
+            "WINDSHIELD_TINT_L1_PINK",
+            "WINDSHIELD_TINT_L1_LIME",
+            "WINDSHIELD_TINT_L1_LAVENDER",
+            "WINDSHIELD_TINT_L1_GOLD",
+        };
     }
 }

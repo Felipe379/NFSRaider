@@ -39,6 +39,7 @@ namespace NFSRaider.Keys.MainKeys.PartsLists.Carbon
                 .Concat(WheelsManufacturers.ListDemo)
                 .Concat(WindowTint.List)
                 .Concat(WindowTint.ListDemo)
+                .Concat(WindowTint.ListRemoved)
                 );
 
             foreach (var lod in Lods.List)
