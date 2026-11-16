@@ -245,7 +245,7 @@ namespace NFSRaiderTests
         }
 
         [Fact]
-        public void ShouldDeliverSameResultsWhenTimerUpdatesDuringBruteforce()
+        public async Task ShouldDeliverSameResultsWhenTimerUpdatesDuringBruteforce()
         {
             var words = "a,b,c,d,e,f,g,h,i,j,k,l";
             var candidates = CandidateGenerator.Generate(new[] { "" }, words.Split(','), new[] { "", "_" }, new[] { "" }, 1, 4, true).ToList();
@@ -271,7 +271,7 @@ namespace NFSRaiderTests
 
             unhash.Raid(CancellationToken.None);
             cancellationTokenSource.Cancel();
-            timer.Wait();
+            await timer;
 
             var actual = sender.Results
                 .Select(r => (r.Hash, r.Value))

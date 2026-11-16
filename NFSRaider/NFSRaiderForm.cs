@@ -75,6 +75,8 @@ namespace NFSRaider
         private bool IgnoreUnmatching { get; set; }
         private bool IgnoreRepeatedStrings { get; set; }
         private bool ShowUniqueCollidingStrings { get; set; }
+        private HashType HiddenHashTypes { get; set; }
+        private HashSet<HashStatus> HiddenStatuses { get; } = new HashSet<HashStatus>();
         private KeysCache KeysCache { get; } = new KeysCache();
         private ResultsList ResultsList { get; } = new ResultsList();
         private KeysCache ActiveKeysCache => ChkKeepKeyFilesLoaded.Checked ? KeysCache : null;

@@ -93,7 +93,7 @@ namespace NFSRaiderTests
                 .ToList();
 
             Assert.NotEmpty(pairs);
-            Assert.Empty(pairs.Where(pair => hashFactory.Hash(pair.Value) != pair.Hash));
+            Assert.DoesNotContain(pairs, pair => hashFactory.Hash(pair.Value) != pair.Hash);
         }
 
         [Theory]

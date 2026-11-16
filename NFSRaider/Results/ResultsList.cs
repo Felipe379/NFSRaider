@@ -363,6 +363,9 @@ namespace NFSRaider.Results
 
         private void Add(RaiderResult item)
         {
+            if (!IsShown(item) && !FeedsKnownStarts(item))
+                return;
+
             if (_options.IgnoreRepeatedStrings && item.Status == HashStatus.Known && !_keptValues.TryAdd(item.Value, item.Hash))
                 return;
 
@@ -407,11 +410,24 @@ namespace NFSRaider.Results
             return _options.SeparateUnmatching || _options.IgnoreUnmatching;
         }
 
+        private bool IsShown(RaiderResult item)
+        {
+            return (_options.HiddenHashTypes & item.HashType) == 0 && !_options.HiddenStatuses.Contains(item.Status);
+        }
+
+        private bool FeedsKnownStarts(RaiderResult item)
+        {
+            return _options.GroupByHashes && SplitsUnmatching() && item.Status == HashStatus.Unresolved && !string.IsNullOrEmpty(item.KnownStart);
+        }
+
         private void AddToHash((ulong Hash, bool IsHash64) key, HashGroups hashGroups, RaiderResult item)
         {
+            if (!IsShown(item))
+                return;
+
             if (item.Status == HashStatus.Unresolved)
             {
-                hashGroups.Main ??= InsertGroup(NewGroup(key, ResultsGroupKind.Unresolved), null);
+                hashGroups.Main ??= InsertMain(key, hashGroups, ResultsGroupKind.Unresolved);
 
                 if (hashGroups.Main.Header == null)
                 {
@@ -427,7 +443,7 @@ namespace NFSRaider.Results
             }
             else if (!SplitsUnmatching() || hashGroups.KnownStarts == null || StartsWithAny(item.Value, hashGroups.KnownStarts))
             {
-                hashGroups.Main ??= InsertGroup(NewGroup(key, ResultsGroupKind.Normal), null);
+                hashGroups.Main ??= InsertMain(key, hashGroups, ResultsGroupKind.Normal);
                 hashGroups.Main.AddChild(item);
                 Touched(hashGroups.Main);
                 CountKnown(item);
@@ -465,10 +481,11 @@ namespace NFSRaider.Results
             {
                 hashGroups.Main = NewGroup(key, ResultsGroupKind.Unresolved);
                 Groups.Insert(position, hashGroups.Main);
+                _rowsDirty = true;
             }
 
-            _rowsDirty = true;
-            SetHashStatus(key, HashStatus.Unknown, true);
+            if (_hashStatuses.Remove(key, out var status))
+                _statusCounts[(int)status]--;
 
             foreach (var hashType in HashTypes)
             {
@@ -481,6 +498,24 @@ namespace NFSRaider.Results
                 hashGroups.Items.Add(item);
                 AddToHash(key, hashGroups, item);
             }
+
+            if (hashGroups.Main?.IsEmpty == true)
+            {
+                Groups.Remove(hashGroups.Main);
+                hashGroups.Main = null;
+            }
+        }
+
+        private ResultsGroup InsertMain((ulong Hash, bool IsHash64) key, HashGroups hashGroups, ResultsGroupKind kind)
+        {
+            var group = NewGroup(key, kind);
+
+            if (hashGroups.Unmatching == null)
+                return InsertGroup(group, null);
+
+            Groups.Insert(Groups.IndexOf(hashGroups.Unmatching), group);
+            _rowsDirty = true;
+            return group;
         }
 
         private ResultsGroup InsertGroup(ResultsGroup group, ResultsGroup sibling)
@@ -568,17 +603,17 @@ namespace NFSRaider.Results
             MaxStringLength = Math.Max(MaxStringLength, ChildIndent.Length + group.MaxValueLength + 12);
             MaxInfoLength = Math.Max(MaxInfoLength, group.MaxInfoLength);
             HasHash64 |= group.IsHash64;
-            SetHashStatus((group.Hash, group.IsHash64), group.Status, false);
+            SetHashStatus((group.Hash, group.IsHash64), group.Status);
 
             if (!_rowsDirty && IsExpanded(group))
                 _rowsDirty = true;
         }
 
-        private void SetHashStatus((ulong Hash, bool IsHash64) key, HashStatus status, bool reset)
+        private void SetHashStatus((ulong Hash, bool IsHash64) key, HashStatus status)
         {
             var exists = _hashStatuses.TryGetValue(key, out var current);
 
-            if (exists && !reset && status <= current)
+            if (exists && status <= current)
                 return;
 
             if (exists)

@@ -35,6 +35,14 @@ namespace NFSRaiderTests
             new object[] { true, new[] { "0x00000001 - A / B", "0x00000004 - F / G / H" } },
         };
 
+        public static IEnumerable<object[]> InstancesToFilterByHashTypesAndStatuses => new List<object[]>
+        {
+            new object[] { false, HashType.Vlt, Array.Empty<HashStatus>(), new[] { "0x00000001 - A", "0x00000002 - HASH_UNRESOLVED", "0x00000003 - HASH_UNKNOWN", "0x00000002 - C" }, new[] { 1, 0, 2 } },
+            new object[] { true, HashType.Vlt, Array.Empty<HashStatus>(), new[] { "0x00000001 - A", "0x00000002 - HASH_UNRESOLVED / C", "0x00000003 - HASH_UNKNOWN" }, new[] { 1, 0, 2 } },
+            new object[] { false, (HashType)0, new[] { HashStatus.Unknown, HashStatus.Unresolved }, new[] { "0x00000001 - A", "0x00000001 - B", "0x00000002 - C" }, new[] { 0, 0, 2 } },
+            new object[] { true, (HashType)0, new[] { HashStatus.Known }, new[] { "0x00000002 - HASH_UNRESOLVED", "0x00000003 - HASH_UNKNOWN" }, new[] { 1, 1, 0 } },
+        };
+
         [Theory]
         [MemberData(nameof(InstancesToAppendLikeAFullBuild))]
         public void ShouldAppendLikeAFullBuild(ResultsColumn? sortColumn, bool sortDescending, bool ignoreRepeatedStrings, bool showUniqueCollidingStrings, bool groupByHashes, bool separateUnmatching, bool ignoreUnmatching)
@@ -108,7 +116,7 @@ namespace NFSRaiderTests
                 Known(1, "B", HashType.Vlt),
                 Unresolved(2, "X", null),
                 Known(3, "A"),
-                new RaiderResult { Hash = 4, Value = "HASH_UNKNOWN", Status = HashStatus.Unknown, HashType = HashType.Bin },
+                Unknown(4),
             }, new ResultsListOptions { SortColumn = column, SortDescending = descending });
 
             Assert.Equal(expected.Select(c => $"0x{c:X8}"), resultsList.GetHashes(Enumerable.Range(0, resultsList.Rows.Count)));
@@ -178,7 +186,7 @@ namespace NFSRaiderTests
                 Known(1, "XW_1LA"),
                 Known(1, "TRN_X"),
                 Unresolved(2, "HASH_UNRESOLVED", null, "meta"),
-                new RaiderResult { Hash = 3, Value = "HASH_UNKNOWN", Status = HashStatus.Unknown, HashType = HashType.Bin },
+                Unknown(3),
             }, new ResultsListOptions { GroupByHashes = groupByHashes, SeparateUnmatching = true });
 
             Assert.Equal((1, 1, 1), (resultsList.CountOf(HashStatus.Known), resultsList.CountOf(HashStatus.Unresolved), resultsList.CountOf(HashStatus.Unknown)));
@@ -227,6 +235,36 @@ namespace NFSRaiderTests
             }, new ResultsListOptions { GroupByHashes = true, SeparateUnmatching = separateUnmatching, IgnoreUnmatching = ignoreUnmatching });
 
             Assert.Equal(expected, Joined(resultsList));
+        }
+
+        [Theory]
+        [MemberData(nameof(InstancesToFilterByHashTypesAndStatuses))]
+        public void ShouldShowOnlyTheResultsOfTheShownHashTypesAndStatuses(bool groupByHashes, HashType hiddenHashTypes, HashStatus[] hiddenStatuses, string[] expected, int[] expectedCounts)
+        {
+            var resultsList = new ResultsList();
+
+            resultsList.Build(new[] { Known(1, "A"), Known(1, "B", HashType.Vlt), Unresolved(2, "HASH_UNRESOLVED", null), Unknown(3), Known(2, "C") },
+                new ResultsListOptions { GroupByHashes = groupByHashes, HiddenHashTypes = hiddenHashTypes, HiddenStatuses = new HashSet<HashStatus>(hiddenStatuses) });
+
+            Assert.Equal(expected, Joined(resultsList));
+            Assert.Equal(expectedCounts, Enum.GetValues<HashStatus>().Select(resultsList.CountOf));
+        }
+
+        [Fact]
+        public void ShouldKeepUsingTheKnownStartsOfHiddenUnresolvedHashes()
+        {
+            var resultsList = new ResultsList();
+
+            resultsList.Build(new[] { Known(1, "XW_A"), Known(1, "TRN_B"), Unresolved(1, "XW_", "XW_"), Known(2, "TRN_C"), Unresolved(2, "XW_", "XW_"), Unresolved(3, "HASH_UNRESOLVED", null) },
+                new ResultsListOptions { GroupByHashes = true, IgnoreUnmatching = true, HiddenStatuses = new HashSet<HashStatus> { HashStatus.Unresolved }, SortColumn = ResultsColumn.String });
+
+            Assert.Equal(new[] { "0x00000001 - XW_A" }, Joined(resultsList));
+            Assert.Equal(new[] { 0, 0, 1 }, Enum.GetValues<HashStatus>().Select(resultsList.CountOf));
+
+            resultsList.Build(new[] { Known(1, "TRN_A"), Unresolved(1, "XW_", "XW_"), Known(2, "B"), Known(1, "XW_C") },
+                new ResultsListOptions { GroupByHashes = true, SeparateUnmatching = true, HiddenStatuses = new HashSet<HashStatus> { HashStatus.Unresolved } });
+
+            Assert.Equal(new[] { "0x00000001 - XW_C", "0x00000001 - TRN_A", "0x00000002 - B" }, Joined(resultsList));
         }
 
         [Fact]
@@ -374,6 +412,11 @@ namespace NFSRaiderTests
         private static RaiderResult Known(ulong hash, string value, HashType hashType = HashType.Bin)
         {
             return new RaiderResult { Hash = hash, Value = value, Status = HashStatus.Known, HashType = hashType };
+        }
+
+        private static RaiderResult Unknown(ulong hash)
+        {
+            return new RaiderResult { Hash = hash, Value = "HASH_UNKNOWN", Status = HashStatus.Unknown, HashType = HashType.Bin };
         }
 
         private static RaiderResult Unresolved(ulong hash, string value, string knownStart, string info = null)

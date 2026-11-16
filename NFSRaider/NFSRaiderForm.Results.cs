@@ -87,6 +87,8 @@ namespace NFSRaider
                 SortDescending = SortDescending,
                 IgnoreRepeatedStrings = IgnoreRepeatedStrings,
                 ShowUniqueCollidingStrings = ShowUniqueCollidingStrings,
+                HiddenHashTypes = HiddenHashTypes,
+                HiddenStatuses = new HashSet<HashStatus>(HiddenStatuses),
                 GroupByHashes = GroupByHashes,
                 SeparateUnmatching = GroupByHashes && SeparateUnmatching,
                 IgnoreUnmatching = GroupByHashes && IgnoreUnmatching,
@@ -347,6 +349,7 @@ namespace NFSRaider
                 IgnoreRepeatedStrings, true, () => IgnoreRepeatedStrings = !IgnoreRepeatedStrings);
             AddListOptionItem(items, "Show unique colliding strings", "Show only the known strings of hashes that have two or more different known strings of the same type, each string once per hash",
                 ShowUniqueCollidingStrings, true, () => ShowUniqueCollidingStrings = !ShowUniqueCollidingStrings);
+            AddFilterItems(items);
 
             if (VisibleColumns.Contains(ResultsColumn.Hash))
                 AddHashFormatItems(items);
@@ -361,6 +364,41 @@ namespace NFSRaider
                 ChangedListOptions();
             };
             items.Add(item);
+        }
+
+        private void AddFilterItems(ToolStripItemCollection items)
+        {
+            var hashTypesItem = new ToolStripMenuItem("Hash types");
+
+            foreach (var hashType in Enum.GetValues<HashType>())
+            {
+                var item = new ToolStripMenuItem(hashType.GetDisplayName()) { Checked = (HiddenHashTypes & hashType) == 0 };
+                item.Click += (_, __) =>
+                {
+                    HiddenHashTypes ^= hashType;
+                    ChangedListOptions();
+                };
+                hashTypesItem.DropDownItems.Add(item);
+            }
+
+            var statusesItem = new ToolStripMenuItem("Statuses");
+
+            foreach (var status in Enum.GetValues<HashStatus>())
+            {
+                var item = new ToolStripMenuItem(status.GetDisplayName()) { Checked = !HiddenStatuses.Contains(status) };
+                item.Click += (_, __) =>
+                {
+                    if (!HiddenStatuses.Remove(status))
+                        HiddenStatuses.Add(status);
+
+                    ChangedListOptions();
+                };
+                statusesItem.DropDownItems.Add(item);
+            }
+
+            items.Add(new ToolStripSeparator());
+            items.Add(hashTypesItem);
+            items.Add(statusesItem);
         }
 
         private void AddHashFormatItems(ToolStripItemCollection items)

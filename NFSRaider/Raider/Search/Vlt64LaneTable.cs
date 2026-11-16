@@ -2,6 +2,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
@@ -107,13 +108,13 @@ namespace NFSRaider.Raider.Search
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static Vector256<ulong> Right(Vector256<ulong> x, Vector256<ulong> y, Vector256<ulong> z, byte count)
+        private static Vector256<ulong> Right(Vector256<ulong> x, Vector256<ulong> y, Vector256<ulong> z, [ConstantExpected] byte count)
         {
             return Avx2.Xor(Avx2.ShiftRightLogical(z, count), Avx2.Subtract(Avx2.Subtract(x, y), z));
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static Vector256<ulong> Left(Vector256<ulong> x, Vector256<ulong> y, Vector256<ulong> z, byte count)
+        private static Vector256<ulong> Left(Vector256<ulong> x, Vector256<ulong> y, Vector256<ulong> z, [ConstantExpected] byte count)
         {
             return Avx2.Xor(Avx2.ShiftLeftLogical(z, count), Avx2.Subtract(Avx2.Subtract(x, y), z));
         }

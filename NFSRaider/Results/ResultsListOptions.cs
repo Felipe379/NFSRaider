@@ -1,4 +1,5 @@
 ﻿using NFSRaider.Enums;
+using System.Collections.Generic;
 
 namespace NFSRaider.Results
 {
@@ -8,6 +9,8 @@ namespace NFSRaider.Results
         public bool SortDescending { get; set; }
         public bool IgnoreRepeatedStrings { get; set; }
         public bool ShowUniqueCollidingStrings { get; set; }
+        public HashType HiddenHashTypes { get; set; }
+        public HashSet<HashStatus> HiddenStatuses { get; set; } = new HashSet<HashStatus>();
         public bool GroupByHashes { get; set; }
         public bool SeparateUnmatching { get; set; }
         public bool IgnoreUnmatching { get; set; }
@@ -25,6 +28,8 @@ namespace NFSRaider.Results
         {
             return IgnoreRepeatedStrings == other.IgnoreRepeatedStrings &&
                 ShowUniqueCollidingStrings == other.ShowUniqueCollidingStrings &&
+                HiddenHashTypes == other.HiddenHashTypes &&
+                HiddenStatuses.SetEquals(other.HiddenStatuses) &&
                 GroupByHashes == other.GroupByHashes &&
                 SeparateUnmatching == other.SeparateUnmatching &&
                 IgnoreUnmatching == other.IgnoreUnmatching &&
