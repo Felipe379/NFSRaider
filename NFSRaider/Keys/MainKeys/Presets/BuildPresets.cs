@@ -15,7 +15,7 @@ namespace NFSRaider.Keys.MainKeys.Presets
             if (gameFilter != null)
                 files = FilterPerGame(files, gameFilter.Value).Select(d => d.file).ToArray();
 
-            var presets = new HashSet<string>(FileRead.ReadFiles(files));
+            var presets = new HashSet<string>(FileRead.ReadFiles(files, cancellationToken));
 
             presets.UnionWith(new HashSet<string>(presets.Select(c => c.ToUpperInvariant())));
 

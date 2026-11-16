@@ -15,7 +15,7 @@ namespace NFSRaider.Keys.MainKeys.Tracks.ParameterSets
             if (gameFilter != null)
                 files = FilterPerGame(files, gameFilter.Value).Select(d => d.file).ToArray();
 
-            var parameterSets = new HashSet<string>(FileRead.ReadFiles(files));
+            var parameterSets = new HashSet<string>(FileRead.ReadFiles(files, cancellationToken));
 
             return parameterSets;
         }

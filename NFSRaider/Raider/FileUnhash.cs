@@ -16,23 +16,23 @@ namespace NFSRaider.Raider
         private string FilePath { get; }
         private Endianness UnhashingEndianness { get; }
         private BuildKeys BuildKeys { get; }
-        private string TxtStartOffset { get; }
-        private string TxtEndOffset { get; }
-        private string TxtReadHashes { get; }
-        private string TxtSkipHashes { get; }
+        private long StartOffset { get; }
+        private long EndOffset { get; }
+        private int ReadCount { get; }
+        private int SkipCount { get; }
 
         public FileUnhash(IRaiderSender sender, HashFactory hashFactory, string filePath, Endianness unhashingEndianness, BuildKeys buildKeys,
-            string txtStartOffset, string txtEndOffset, string txtReadHashes, string txtSkipHashes)
+            long startOffset, long endOffset, int readCount, int skipCount)
         {
             Sender = sender;
             HashFactory = hashFactory;
             FilePath = filePath;
             UnhashingEndianness = unhashingEndianness;
             BuildKeys = buildKeys;
-            TxtStartOffset = txtStartOffset;
-            TxtEndOffset = txtEndOffset;
-            TxtReadHashes = txtReadHashes;
-            TxtSkipHashes = txtSkipHashes;
+            StartOffset = startOffset;
+            EndOffset = endOffset;
+            ReadCount = readCount;
+            SkipCount = skipCount;
         }
 
         public void UnhashFromFile(List<RaiderResult> results, CancellationToken cancellationToken = default)
@@ -44,10 +44,10 @@ namespace NFSRaider.Raider
             switch (UnhashingEndianness)
             {
                 case Endianness.BigEndian:
-                    hashes = arrayFromFile;
+                    hashes = arrayFromFileReversed;
                     break;
                 case Endianness.LittleEndian:
-                    hashes = arrayFromFileReversed;
+                    hashes = arrayFromFile;
                     break;
                 case Endianness.Both:
                     hashes = arrayFromFile.Concat(arrayFromFileReversed);
@@ -76,30 +76,11 @@ namespace NFSRaider.Raider
 
         private ulong[] ReadHashes()
         {
-            var startOffset = Numeric.ParseOffset(TxtStartOffset);
-            var endOffset = Numeric.ParseOffset(TxtEndOffset);
-            var readHashes = Convert.ToInt32(TxtReadHashes);
-            var skipHashes = Convert.ToInt32(TxtSkipHashes);
+            var readCount = (long)Math.Max(1, ReadCount);
 
-            var arrayFromFile = FileRead.ReadFile(FilePath, startOffset, endOffset, HashFactory.IsHash64);
-            var arrayFromFileWithHashesSkipped = new List<ulong>();
-
-            var countHashesRead = 1;
-
-            for (int i = 0; i < arrayFromFile.Length; i++)
-            {
-                arrayFromFileWithHashesSkipped.Add(arrayFromFile[i]);
-
-                if (countHashesRead >= readHashes)
-                {
-                    i += skipHashes;
-                    countHashesRead = 1;
-                }
-                else
-                    countHashesRead++;
-            }
-
-            return arrayFromFileWithHashesSkipped.ToArray();
+            return FileRead.ReadFile(FilePath, StartOffset, EndOffset, HashFactory.IsHash64)
+                .Where((_, index) => index % (readCount + SkipCount) < readCount)
+                .ToArray();
         }
     }
 }

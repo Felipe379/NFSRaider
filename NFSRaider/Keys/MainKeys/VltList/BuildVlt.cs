@@ -15,7 +15,7 @@ namespace NFSRaider.Keys.MainKeys.VltList
             if (gameFilter != null)
                 files = FilterPerGame(files, gameFilter.Value).Select(d => d.file).ToArray();
 
-            var vlt = new HashSet<string>(FileRead.ReadFiles(files));
+            var vlt = new HashSet<string>(FileRead.ReadFiles(files, cancellationToken));
 
             return vlt;
         }

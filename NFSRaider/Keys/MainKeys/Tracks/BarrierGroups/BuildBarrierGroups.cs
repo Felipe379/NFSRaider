@@ -15,7 +15,7 @@ namespace NFSRaider.Keys.MainKeys.Tracks.BarrierGroups
             if (gameFilter != null)
                 files = FilterPerGame(files, gameFilter.Value).Select(d => d.file).ToArray();
 
-            var sceneryBarrierGroups = new HashSet<string>(FileRead.ReadFiles(files));
+            var sceneryBarrierGroups = new HashSet<string>(FileRead.ReadFiles(files, cancellationToken));
 
             return sceneryBarrierGroups;
         }

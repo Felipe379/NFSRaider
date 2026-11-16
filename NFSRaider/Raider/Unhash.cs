@@ -4,6 +4,7 @@ using NFSRaider.Hash;
 using NFSRaider.Helpers;
 using NFSRaider.Keys;
 using NFSRaider.Raider.Model;
+using NFSRaider.Raider.Search;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -39,50 +40,48 @@ namespace NFSRaider.Raider
 
         private HashSet<ulong> Hashes { get; set; } = new HashSet<ulong>();
         private List<RaiderResult> Results { get; set; } = new List<RaiderResult>();
-        private int _isUpdatingMainForm;
+        private volatile BruteforceSearch _search;
         private object LockResults { get; } = new object();
+        private object LockMainForm { get; } = new object();
 
         private const int MemoryCheckMask = 0xFFF;
         private static readonly char[] ListSeparators = new[] { ',', '\r', '\n' };
         private static readonly char[] SubstringTrimChars = new[] { '[', ']' };
         private static readonly char[] CaseTrimChars = new[] { '<', '>' };
 
-        public Unhash(
-            IRaiderSender sender, HashFactory hashFactory, CaseFactory caseFactory, GenerateOption generateOption, Endianness endianness, string txtHashes, int numericBase,
-            bool checkMainKeys, bool checkUserKeys, bool checkMergedKeys, bool tryBruteForce, string prefixes, string suffixes, string variations, string wordsBetweenVariations,
-            decimal minVariations, decimal maxVariations, decimal processorCount, bool useSimd, KeysCache keysCache = null)
+        public Unhash(IRaiderSender sender, HashFactory hashFactory, CaseFactory caseFactory, UnhashOptions options, KeysCache keysCache = null)
         {
             Sender = sender;
             HashFactory = hashFactory;
             CaseFactory = caseFactory;
-            Endianness = endianness;
-            TxtHashes = txtHashes;
-            NumericBase = numericBase;
+            Endianness = options.Endianness;
+            TxtHashes = options.Hashes;
+            NumericBase = options.NumericBase;
 
-            Prefixes = new HashSet<string>(prefixes.SplitBy(ListSeparators, '\\'));
-            Suffixes = new HashSet<string>(suffixes.SplitBy(ListSeparators, '\\'));
-            WordsBetweenVariations = new HashSet<string>(wordsBetweenVariations.SplitBy(new[] { ',' }, '\\'));
-            ProcessorCount = Convert.ToInt32(processorCount);
+            Prefixes = new HashSet<string>(options.Prefixes.SplitBy(ListSeparators, '\\'));
+            Suffixes = new HashSet<string>(options.Suffixes.SplitBy(ListSeparators, '\\'));
+            WordsBetweenVariations = new HashSet<string>(options.WordsBetweenVariations.SplitBy(new[] { ',' }, '\\'));
+            ProcessorCount = options.ProcessorCount;
             Variation = new Variation
             {
-                MinVariations = Convert.ToInt32(minVariations),
-                MaxVariations = Convert.ToInt32(maxVariations),
-                GenerateOption = generateOption,
+                MinVariations = options.MinVariations,
+                MaxVariations = options.MaxVariations,
+                GenerateOption = options.GenerateOption,
             };
 
-            CheckMainKeys = checkMainKeys;
-            CheckUserKeys = checkUserKeys;
-            CheckMergedKeys = checkMergedKeys;
-            TryBruteForce = tryBruteForce;
-            UseSimd = useSimd;
+            CheckMainKeys = options.CheckMainKeys;
+            CheckUserKeys = options.CheckUserKeys;
+            CheckMergedKeys = options.CheckMergedKeys;
+            TryBruteForce = options.TryBruteForce;
+            UseSimd = options.UseSimd;
             KeysCache = keysCache;
 
-            InitializeVariatons(variations.SplitBy(ListSeparators, '\\'));
+            InitializeVariations(options.Variations.SplitBy(ListSeparators, '\\'));
         }
 
-        private void InitializeVariatons(IEnumerable<string> variations)
+        private void InitializeVariations(IEnumerable<string> variations)
         {
-            InitalizeVariationsGroups(variations);
+            InitializeVariationsGroups(variations);
 
             var simpleVariations = variations
                 .Where(c => !(c.StartsWith('{') && c.EndsWith('}')))
@@ -103,7 +102,7 @@ namespace NFSRaider.Raider
 
         }
 
-        private void InitalizeVariationsGroups(IEnumerable<string> variations)
+        private void InitializeVariationsGroups(IEnumerable<string> variations)
         {
             var regexPattern = @"^\[" +                                // Start
                    @"(?<min>([\d]+))" +                                // MinVariations
@@ -257,10 +256,9 @@ namespace NFSRaider.Raider
             switch (Endianness)
             {
                 case Endianness.BigEndian:
-                    hashes = reversedHashes;
                     break;
                 case Endianness.LittleEndian:
-                    // Do nothing
+                    hashes = reversedHashes;
                     break;
                 case Endianness.Both:
                     hashes = hashes.Concat(reversedHashes);
@@ -317,7 +315,7 @@ namespace NFSRaider.Raider
 
         private Variation GenerateAllWordsVariations(CancellationToken cancellationToken)
         {
-            var variatons = new Variation()
+            var variations = new Variation()
             {
                 MaxVariations = Variation.MaxVariations,
                 MinVariations = Variation.MinVariations,
@@ -326,8 +324,8 @@ namespace NFSRaider.Raider
 
             if (VariationsGroups.Any())
             {
-                variatons.Variations = new HashSet<string>(Variation.Variations);
-                Sender.GenericMessageBoxDuringBruteForce("Bruteforce info", $"{VariationsGroups.Count} variaton groups found");
+                variations.Variations = new HashSet<string>(Variation.Variations);
+                Sender.GenericMessageBoxDuringBruteForce("Bruteforce info", $"{VariationsGroups.Count} variation groups found");
                 var forceBreakPreventOutMemory = false;
                 var lastWordGenerated = string.Empty;
                 var generatedWords = 0;
@@ -349,11 +347,11 @@ namespace NFSRaider.Raider
                             if ((++generatedWords & MemoryCheckMask) == 0 && GC.GetTotalMemory(false) >= 1_500_000_000)
                             {
                                 lastWordGenerated = word;
-                                variatons.Variations.Add(word);
+                                variations.Variations.Add(word);
                                 forceBreakPreventOutMemory = true;
                                 break;
                             }
-                            variatons.Variations.Add(word);
+                            variations.Variations.Add(word);
                         }
                         while (variationIndexes.Advance(0));
 
@@ -368,28 +366,37 @@ namespace NFSRaider.Raider
                 if (forceBreakPreventOutMemory)
                     Sender.GenericMessageBoxDuringBruteForce("Info", $"Not all variations were generated. Generations stopped to prevent out of memory exception." +
                         $"{Environment.NewLine}Last word generated: {lastWordGenerated}" +
-                        $"{Environment.NewLine}Total of strings to choose from: {variatons.Variations.Count}");
+                        $"{Environment.NewLine}Total of strings to choose from: {variations.Variations.Count}");
                 else
                     Sender.GenericMessageBoxDuringBruteForce("Info", $"Generated all variations from groups!" +
-                        $"{Environment.NewLine}Total of strings to choose from: {variatons.Variations.Count}");
+                        $"{Environment.NewLine}Total of strings to choose from: {variations.Variations.Count}");
             }
             else
             {
-                variatons.Variations = new List<string>(Variation.Variations);
+                variations.Variations = new List<string>(Variation.Variations);
                 Sender.GenericMessageBoxDuringBruteForce("Info", $"No groups found to generate variations!" +
-                    $"{Environment.NewLine}Total of strings to choose from: {variatons.Variations.Count}");
+                    $"{Environment.NewLine}Total of strings to choose from: {variations.Variations.Count}");
             }
 
-            return variatons;
+            return variations;
         }
 
         private void TryBruteforce(Variation variationsModel, CancellationToken cancellationToken)
         {
             try
             {
-                var search = new BruteforceSearch(HashFactory, Hashes, Variation.GenerateOption == GenerateOption.WithRepetition, AddResult,
-                    variationsModel.Variations.ToArray(), Prefixes.ToArray(), Suffixes.ToArray(),
-                    variationsModel.MinVariations, variationsModel.MaxVariations, WordsBetweenVariations.Count, UseSimd);
+                var search = new BruteforceSearch(HashFactory, Hashes, AddResult, new BruteforceSearchOptions
+                {
+                    Words = variationsModel.Variations.ToArray(),
+                    Prefixes = Prefixes.ToArray(),
+                    Suffixes = Suffixes.ToArray(),
+                    WithRepetition = Variation.GenerateOption == GenerateOption.WithRepetition,
+                    MinCount = variationsModel.MinVariations,
+                    MaxCount = variationsModel.MaxVariations,
+                    SeparatorsCount = WordsBetweenVariations.Count,
+                    UseSimd = UseSimd,
+                });
+                _search = search;
 
                 for (int count = variationsModel.MinVariations; count <= variationsModel.MaxVariations; count++)
                 {
@@ -402,7 +409,11 @@ namespace NFSRaider.Raider
             }
             finally
             {
-                UpdateMainForm();
+                lock (LockMainForm)
+                {
+                    UpdateMainForm();
+                    _search = null;
+                }
             }
         }
 
@@ -421,7 +432,7 @@ namespace NFSRaider.Raider
 
         public void UpdateTimeElapsed(object sender, ElapsedEventArgs e)
         {
-            if (Interlocked.CompareExchange(ref _isUpdatingMainForm, 1, 0) == 0)
+            if (Monitor.TryEnter(LockMainForm))
             {
                 try
                 {
@@ -429,7 +440,7 @@ namespace NFSRaider.Raider
                 }
                 finally
                 {
-                    Interlocked.Exchange(ref _isUpdatingMainForm, 0);
+                    Monitor.Exit(LockMainForm);
                 }
             }
         }
@@ -449,6 +460,12 @@ namespace NFSRaider.Raider
             if (results != null)
             {
                 Sender.UpdateFormDuringBruteforce(results);
+            }
+
+            var search = _search;
+            if (search != null)
+            {
+                Sender.UpdateProgressDuringBruteforce(search.TestedCandidates, search.TotalCandidates);
             }
         }
     }

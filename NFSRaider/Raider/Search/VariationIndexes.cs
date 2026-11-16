@@ -1,4 +1,4 @@
-﻿namespace NFSRaider.Raider
+﻿namespace NFSRaider.Raider.Search
 {
     public class VariationIndexes
     {
@@ -80,7 +80,7 @@
             return start;
         }
 
-        private bool IsAvailable(int index)
+        public bool IsAvailable(int index)
         {
             return Used == null || !Used[index];
         }

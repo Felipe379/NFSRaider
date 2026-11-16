@@ -15,7 +15,7 @@ namespace NFSRaider.Keys.MainKeys.LanguageLabels
             if (gameFilter != null)
                 files = FilterPerGame(files, gameFilter.Value).Select(d => d.file).ToArray();
 
-            var languageLabels = new HashSet<string>(FileRead.ReadFiles(files));
+            var languageLabels = new HashSet<string>(FileRead.ReadFiles(files, cancellationToken));
 
             languageLabels.UnionWith(new HashSet<string>(languageLabels.Select(c => c.ToUpperInvariant())));
 

@@ -26,14 +26,6 @@ namespace NFSRaider.Helpers
             return parsed && value >= 0;
         }
 
-        public static long ParseOffset(string text)
-        {
-            if (!TryParseOffset(text, out var value))
-                throw new FormatException($"Invalid offset: '{text}'. Use a positive decimal number or a hexadecimal number starting with 0x.");
-
-            return value;
-        }
-
         public static string ToBaseString(this ulong value, int numericBase)
         {
             return numericBase switch

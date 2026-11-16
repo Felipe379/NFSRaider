@@ -2,7 +2,7 @@
 using System;
 using System.Linq;
 
-namespace NFSRaider.Raider
+namespace NFSRaider.Raider.Search
 {
     public class InversionTails
     {

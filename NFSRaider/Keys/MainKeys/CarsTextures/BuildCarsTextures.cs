@@ -24,7 +24,7 @@ namespace NFSRaider.Keys.MainKeys.CarsTextures
             var sharedFiles = filteredFiles.Where(f => f.matchedFlag == Game.Shared).ToArray();
             var groups = filteredFiles.GroupBy(f => f.matchedFlag);
             var missingGroups = Enum.GetValues(typeof(Game)).Cast<Game>().Except(groups.Select(g => g.Key)).DefaultIfEmpty((Game)0).Aggregate((acc, g) => acc | g);
-            var sharedTextures = FileRead.ReadFiles(sharedFiles.Select(f => f.file));
+            var sharedTextures = FileRead.ReadFiles(sharedFiles.Select(f => f.file), cancellationToken);
 
             foreach (var group in groups)
             {
@@ -36,11 +36,13 @@ namespace NFSRaider.Keys.MainKeys.CarsTextures
                     : group.Key;
 
                 var carList = new BuildCars().GetKeys(filter, cancellationToken);
-                var textures = FileRead.ReadFiles(group.Select(f => f.file));
+                var textures = FileRead.ReadFiles(group.Select(f => f.file), cancellationToken);
                 textures.UnionWith(sharedTextures);
 
                 foreach (var car in carList)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
+
                     foreach (var texture in textures)
                         carsTextures.Add(car + texture);
                 }

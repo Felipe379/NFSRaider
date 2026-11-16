@@ -1,11 +1,12 @@
 ﻿using NFSRaider.Hash;
+using NFSRaider.Raider.Model;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace NFSRaider.Raider
+namespace NFSRaider.Raider.Search
 {
     public class BruteforceSearch
     {
@@ -16,6 +17,9 @@ namespace NFSRaider.Raider
         private const long InnerTargetsChunk = 1 << 24;
         private const double HeadStepCost = 4;
         private const double PlacementCost = 2;
+        private const double SuffixFinishCost = 1;
+        private const double InversionInsertCost = 2;
+        private const double InversionQueryCost = 1.1;
 
         private HashFactory HashFactory { get; }
         private HashSet<ulong> Hashes { get; }
@@ -26,6 +30,7 @@ namespace NFSRaider.Raider
         private int SeparatorsCount { get; }
         private bool UseSimd { get; }
         private int InversionBudget { get; }
+        private int? InversionTailDepth { get; }
 
         private string[] Words { get; }
         private byte[][] WordsBytes { get; }
@@ -42,25 +47,30 @@ namespace NFSRaider.Raider
         private uint[] WordsBinPowers { get; set; }
         private InversionTable Table { get; set; }
         private bool Prepared { get; set; }
+        private long _testedCandidates;
 
-        public BruteforceSearch(HashFactory hashFactory, HashSet<ulong> hashes, bool withRepetition, Action<ulong, string> onMatch, string[] words, string[] prefixes, string[] suffixes,
-            int minCount, int maxCount, int separatorsCount, bool useSimd, int inversionBudget = DefaultInversionBudget)
+        public double TotalCandidates { get; }
+        public long TestedCandidates => Interlocked.Read(ref _testedCandidates);
+
+        public BruteforceSearch(HashFactory hashFactory, HashSet<ulong> hashes, Action<ulong, string> onMatch, BruteforceSearchOptions options)
         {
             HashFactory = hashFactory;
             Hashes = hashes;
-            WithRepetition = withRepetition;
+            WithRepetition = options.WithRepetition;
             OnMatch = onMatch;
-            MinCount = minCount;
-            MaxCount = maxCount;
-            SeparatorsCount = separatorsCount;
-            UseSimd = useSimd;
-            InversionBudget = inversionBudget;
-            Words = words;
-            WordsBytes = Encode(words);
-            Prefixes = prefixes;
-            PrefixesBytes = Encode(prefixes);
-            Suffixes = suffixes;
-            SuffixesBytes = Encode(suffixes);
+            MinCount = options.MinCount;
+            MaxCount = options.MaxCount;
+            SeparatorsCount = options.SeparatorsCount;
+            UseSimd = options.UseSimd;
+            InversionBudget = options.InversionBudget;
+            InversionTailDepth = options.InversionTailDepth;
+            Words = options.Words;
+            WordsBytes = Encode(options.Words);
+            Prefixes = options.Prefixes;
+            PrefixesBytes = Encode(options.Prefixes);
+            Suffixes = options.Suffixes;
+            SuffixesBytes = Encode(options.Suffixes);
+            TotalCandidates = EstimateCandidates();
             UseTargets(hashFactory, hashes);
         }
 
@@ -89,7 +99,7 @@ namespace NFSRaider.Raider
                 for (var value = from; value < to; value++)
                 {
                     ulong hash = Vlt.HashHex32((uint)value);
-                    if (filter.MayContain(hash) && hashes.Contains(hash))
+                    if (filter.Contains(hash))
                         (found ??= new List<ulong>()).Add((ulong)value);
                 }
 
@@ -109,18 +119,21 @@ namespace NFSRaider.Raider
         {
             if (!Prepared)
             {
-                if ((HashFactory is VltBin || HashFactory is VltVlt) && EstimateCandidates() >= InnerTargetsThreshold)
+                if ((HashFactory is VltBin || HashFactory is VltVlt) && TotalCandidates >= InnerTargetsThreshold)
                     UseTargets(HashFactory is VltBin ? new Bin() : new Vlt(), FindInnerTargets(Hashes, 0, 1L << 32, processorCount, cancellationToken));
 
                 Prepared = true;
             }
 
             if (SearchHashes.Count == 0)
+            {
+                Interlocked.Add(ref _testedCandidates, (long)(Variations(count) * separators.Length * Prefixes.Length * Suffixes.Length));
                 return;
+            }
 
             var separatorsBytes = Encode(separators);
 
-            if (CanInvert(count, out var tailDepth))
+            if (CanInvert(count, processorCount, out var tailDepth))
             {
                 for (int s = 0; s < separators.Length; s++)
                 {
@@ -162,6 +175,7 @@ namespace NFSRaider.Raider
                 (task, _, state) =>
                 {
                     SearchSuffixes(task, depth, separators, separatorsBytes, state, cancellationToken);
+                    ReportTested(state, SuffixesBytes.Length);
                     return state;
                 },
                 _ => { });
@@ -172,7 +186,6 @@ namespace NFSRaider.Raider
             var variationIndexes = state.VariationIndexes;
             var count = variationIndexes.Indexes.Length;
             var searchFactory = SearchFactory;
-            var searchHashes = SearchHashes;
             var searchFilter = SearchFilter;
             var suffixesBytes = SuffixesBytes;
             var buffer = state.Buffer;
@@ -192,10 +205,15 @@ namespace NFSRaider.Raider
 
                     do
                     {
-                        if ((++state.Iterations & CancellationCheckMask) == 0 && cancellationToken.IsCancellationRequested)
+                        if ((++state.Iterations & CancellationCheckMask) == 0)
                         {
-                            variationIndexes.Stop();
-                            return;
+                            ReportTested(state, suffixesBytes.Length);
+
+                            if (cancellationToken.IsCancellationRequested)
+                            {
+                                variationIndexes.Stop();
+                                return;
+                            }
                         }
 
                         BuildLevels(state, separator);
@@ -205,7 +223,7 @@ namespace NFSRaider.Raider
                         {
                             var length = Write(buffer, head, suffixesBytes[x]);
                             var hash = searchFactory.Finish(states[count], new ReadOnlySpan<byte>(buffer, 0, length));
-                            if (searchFilter.MayContain(hash) && searchHashes.Contains(hash))
+                            if (searchFilter.Contains(hash))
                                 Deliver(hash, Prefixes[p] + JoinWords(separators[s], variationIndexes.Indexes) + Suffixes[x]);
                         }
                     }
@@ -284,33 +302,27 @@ namespace NFSRaider.Raider
         {
             var bufferLength = BufferLength(headCount, separatorBytes.Length, separatorBytes.Length);
             var segment = new Segment(separatorBytes);
-            var depth = 0;
-            var headTasks = 1L;
-
-            while (depth < headCount && Prefixes.Length * headTasks < (long)processorCount * TasksPerProcessor)
-            {
-                headTasks *= Words.Length;
-                depth++;
-            }
+            var depth = HeadDepth(headCount, processorCount, out var headTasks);
+            var candidatesPerStep = suffix < 0 || WithRepetition ? table.Count : Math.Max(0, table.Count - headCount);
 
             Parallel.For(0L, Prefixes.Length * headTasks, Options(processorCount, cancellationToken),
                 () => new SearchState(new VariationIndexes(Words.Length, headCount, WithRepetition), bufferLength),
                 (task, _, state) =>
                 {
-                    SearchLanes((int)(task / headTasks), task % headTasks, depth, separator, segment, table, suffix, state, cancellationToken);
+                    SearchLanes((int)(task / headTasks), task % headTasks, depth, separator, segment, table, suffix, candidatesPerStep, state, cancellationToken);
+                    ReportTested(state, candidatesPerStep);
                     return state;
                 },
                 _ => { });
         }
 
-        private void SearchLanes(int prefix, long task, int depth, string separator, Segment segment, LaneTable table, int suffix, SearchState state, CancellationToken cancellationToken)
+        private void SearchLanes(int prefix, long task, int depth, string separator, Segment segment, LaneTable table, int suffix, long candidatesPerStep, SearchState state, CancellationToken cancellationToken)
         {
             var variationIndexes = state.VariationIndexes;
             var headCount = variationIndexes.Indexes.Length;
             var separatorBeforeItem = suffix >= 0 && headCount > 0;
             var buffer = state.Buffer;
             var searchFilter = SearchFilter;
-            var searchHashes = SearchHashes;
             var hits = state.Hits;
             var stepsPerCheck = Math.Max(1, (CancellationCheckMask + 1) / Math.Max(1, table.Count));
             var stepsUntilCheck = stepsPerCheck;
@@ -325,6 +337,8 @@ namespace NFSRaider.Raider
                 if (--stepsUntilCheck == 0)
                 {
                     stepsUntilCheck = stepsPerCheck;
+                    state.Iterations += stepsPerCheck;
+                    ReportTested(state, candidatesPerStep);
 
                     if (cancellationToken.IsCancellationRequested)
                     {
@@ -344,7 +358,7 @@ namespace NFSRaider.Raider
                     SearchFactory.Absorb(ref head, new ReadOnlySpan<byte>(buffer, 0, length));
                 }
 
-                table.Search(head, new ReadOnlySpan<byte>(buffer, 0, length), searchFilter, searchHashes, hits);
+                table.Search(head, new ReadOnlySpan<byte>(buffer, 0, length), searchFilter, hits);
 
                 if (hits.Count > 0)
                 {
@@ -354,6 +368,7 @@ namespace NFSRaider.Raider
             }
             while (variationIndexes.Advance(depth));
 
+            state.Iterations += stepsPerCheck - stepsUntilCheck;
             variationIndexes.Stop();
         }
 
@@ -383,8 +398,10 @@ namespace NFSRaider.Raider
             var entriesPerSuffix = (long)SearchTargets.Length * tails.Count;
             var batchSize = (int)Math.Min(Suffixes.Length, Math.Max(1, InversionBudget / entriesPerSuffix));
             var capacity = (int)(entriesPerSuffix * batchSize);
-            var bufferLength = BufferLength(headCount, separatorBytes.Length, 0);
-            var depth = Depth(headCount, processorCount, out var tasksCount);
+            var outerCount = Math.Max(0, headCount - 1);
+            var lastWords = headCount == 0 ? 1 : WithRepetition ? Words.Length : Math.Max(0, Words.Length - outerCount);
+            var bufferLength = BufferLength(outerCount, separatorBytes.Length, 0);
+            var depth = HeadDepth(outerCount, processorCount, out var headTasks);
             var segment = new Segment(separatorBytes);
 
             if (Table == null || Table.Capacity < capacity)
@@ -395,13 +412,16 @@ namespace NFSRaider.Raider
             for (int first = 0; first < Suffixes.Length; first += batchSize)
             {
                 var batchStart = first;
-                FillInversionTable(table, tails, batchStart, Math.Min(Suffixes.Length, batchStart + batchSize), cancellationToken);
+                var batchEnd = Math.Min(Suffixes.Length, batchStart + batchSize);
+                var candidatesPerStep = (long)tails.Count * (batchEnd - batchStart) * lastWords;
+                FillInversionTable(table, tails, batchStart, batchEnd, cancellationToken);
 
-                Parallel.For(0L, tasksCount, Options(processorCount, cancellationToken),
-                    () => new SearchState(new VariationIndexes(Words.Length, headCount, WithRepetition), bufferLength),
+                Parallel.For(0L, Prefixes.Length * headTasks, Options(processorCount, cancellationToken),
+                    () => new SearchState(new VariationIndexes(Words.Length, outerCount, WithRepetition), bufferLength),
                     (task, _, state) =>
                     {
-                        SearchInverted(task, depth, separator, segment, table, tails, tailDepth, batchStart, state, cancellationToken);
+                        SearchInverted((int)(task / headTasks), task % headTasks, depth, headCount > 0, separator, segment, table, tails, tailDepth, batchStart, candidatesPerStep, state, cancellationToken);
+                        ReportTested(state, candidatesPerStep);
                         return state;
                     },
                     _ => { });
@@ -432,66 +452,109 @@ namespace NFSRaider.Raider
             }
         }
 
-        private void SearchInverted(long task, int depth, string separator, Segment segment, InversionTable table, InversionTails tails, int tailDepth, int firstSuffix,
-            SearchState state, CancellationToken cancellationToken)
+        private void SearchInverted(int prefix, long task, int depth, bool hasHead, string separator, Segment segment, InversionTable table, InversionTails tails, int tailDepth, int firstSuffix,
+            long candidatesPerStep, SearchState state, CancellationToken cancellationToken)
         {
             var variationIndexes = state.VariationIndexes;
-            var headCount = variationIndexes.Indexes.Length;
+            var outerCount = variationIndexes.Indexes.Length;
             var states = state.States;
+            var wordsBinHashes = WordsBinHashes;
+            var wordsBinPowers = WordsBinPowers;
+            var lastWords = hasHead ? Words.Length : 1;
 
-            for (int p = 0; p < PrefixesBytes.Length; p++)
+            if (!variationIndexes.Start(task, depth))
+                return;
+
+            StartLevels(state, prefix);
+
+            do
             {
-                if (!variationIndexes.Start(task, depth))
-                    return;
-
-                StartLevels(state, p);
-
-                do
+                if ((++state.Iterations & CancellationCheckMask) == 0)
                 {
-                    if ((++state.Iterations & CancellationCheckMask) == 0 && cancellationToken.IsCancellationRequested)
+                    ReportTested(state, candidatesPerStep);
+
+                    if (cancellationToken.IsCancellationRequested)
                     {
                         variationIndexes.Stop();
                         return;
                     }
+                }
 
-                    BuildLevels(state, segment);
+                BuildLevels(state, segment);
 
-                    var key = (uint)states[headCount].A;
+                var hash = (uint)states[outerCount].A;
+                if (outerCount > 0)
+                    hash = hash * segment.BinPower + segment.BinHash;
+
+                for (int word = 0; word < lastWords; word++)
+                {
+                    if (!variationIndexes.IsAvailable(word))
+                        continue;
+
+                    var key = hasHead ? hash * wordsBinPowers[word] + wordsBinHashes[word] : hash;
                     for (var slot = table.First(key); slot >= 0; slot = table.Next(slot, key))
                     {
-                        var payload = table.Payload(slot);
-                        var suffix = firstSuffix + payload / tails.Count;
-                        var candidate = Prefixes[p] + JoinWords(separator, variationIndexes.Indexes) + TailWords(separator, payload % tails.Count, tailDepth, headCount > 0) + Suffixes[suffix];
-                        var hash = HashFactory.Hash(candidate);
-                        if (Hashes.Contains(hash))
-                            OnMatch(hash, candidate);
+                        DeliverInverted(prefix, hasHead ? word : -1, separator, variationIndexes.Indexes, table.Payload(slot), tails, tailDepth, firstSuffix);
                     }
                 }
-                while (variationIndexes.Advance(depth));
-
-                variationIndexes.Stop();
             }
+            while (variationIndexes.Advance(depth));
+
+            variationIndexes.Stop();
         }
 
-        private bool CanInvert(int count, out int tailDepth)
+        private void DeliverInverted(int prefix, int lastWord, string separator, int[] indexes, int payload, InversionTails tails, int tailDepth, int firstSuffix)
+        {
+            var head = Prefixes[prefix] + JoinWords(separator, indexes);
+            if (lastWord >= 0)
+                head += (indexes.Length > 0 ? separator : string.Empty) + Words[lastWord];
+
+            var candidate = head + TailWords(separator, payload % tails.Count, tailDepth, lastWord >= 0) + Suffixes[firstSuffix + payload / tails.Count];
+            var hash = HashFactory.Hash(candidate);
+            if (Hashes.Contains(hash))
+                OnMatch(hash, candidate);
+        }
+
+        private bool CanInvert(int count, int processorCount, out int tailDepth)
         {
             tailDepth = 0;
 
             if (!(SearchFactory is Bin) || SearchTargets.Length > InversionBudget)
                 return false;
 
-            var entries = (long)Math.Max(1, SearchTargets.Length);
-
-            if (WithRepetition)
+            if (InversionTailDepth.HasValue)
             {
-                while (tailDepth < count && entries * Words.Length <= InversionBudget)
-                {
-                    entries *= Words.Length;
-                    tailDepth++;
-                }
+                tailDepth = Math.Min(InversionTailDepth.Value, WithRepetition ? count : 0);
+                while (tailDepth > 0 && Math.Max(1, SearchTargets.Length) * Math.Pow(Words.Length, tailDepth) > InversionBudget)
+                    tailDepth--;
+
+                return InversionTailDepth.Value >= 0;
             }
 
-            return tailDepth > 0 || Suffixes.Length > 1;
+            var bestCost = Variations(count) * Prefixes.Length * Suffixes.Length * SuffixFinishCost / processorCount;
+            var entriesPerSuffix = (double)Math.Max(1, SearchTargets.Length);
+            var canInvert = false;
+
+            for (int depth = 0; depth <= count && entriesPerSuffix <= InversionBudget; depth++)
+            {
+                var batchSize = Math.Min(Suffixes.Length, Math.Max(1, Math.Floor(InversionBudget / entriesPerSuffix)));
+                var batches = Math.Ceiling(Suffixes.Length / batchSize);
+                var cost = entriesPerSuffix * Suffixes.Length * InversionInsertCost + Prefixes.Length * Variations(count - depth) * batches * InversionQueryCost / processorCount;
+
+                if (cost < bestCost)
+                {
+                    bestCost = cost;
+                    tailDepth = depth;
+                    canInvert = true;
+                }
+
+                if (!WithRepetition)
+                    break;
+
+                entriesPerSuffix *= Words.Length;
+            }
+
+            return canInvert;
         }
 
         private void StartLevels(SearchState state, int prefix)
@@ -552,6 +615,13 @@ namespace NFSRaider.Raider
             }
         }
 
+        private void ReportTested(SearchState state, long candidatesPerStep)
+        {
+            var iterations = state.Iterations;
+            Interlocked.Add(ref _testedCandidates, unchecked((uint)(iterations - state.ReportedIterations)) * candidatesPerStep);
+            state.ReportedIterations = iterations;
+        }
+
         private void Deliver(ulong searchHash, string candidate)
         {
             if (ReferenceEquals(SearchFactory, HashFactory))
@@ -590,11 +660,7 @@ namespace NFSRaider.Raider
 
             for (int count = MinCount; count <= MaxCount; count++)
             {
-                var variations = 1.0;
-                for (int i = 0; i < count; i++)
-                {
-                    variations *= WithRepetition ? Words.Length : Words.Length - i;
-                }
+                var variations = Variations(count);
 
                 if (variations <= 0)
                     break;
@@ -605,6 +671,17 @@ namespace NFSRaider.Raider
             return total * Prefixes.Length * Suffixes.Length;
         }
 
+        private double Variations(int count)
+        {
+            var variations = 1.0;
+            for (int i = 0; i < count; i++)
+            {
+                variations *= WithRepetition ? Words.Length : Words.Length - i;
+            }
+
+            return variations;
+        }
+
         private int Depth(int count, int processorCount, out long tasksCount)
         {
             var depth = 0;
@@ -613,6 +690,20 @@ namespace NFSRaider.Raider
             while (depth < count && tasksCount < (long)processorCount * TasksPerProcessor)
             {
                 tasksCount *= Words.Length;
+                depth++;
+            }
+
+            return depth;
+        }
+
+        private int HeadDepth(int headCount, int processorCount, out long headTasks)
+        {
+            var depth = 0;
+            headTasks = 1;
+
+            while (depth < headCount && Prefixes.Length * headTasks < (long)processorCount * TasksPerProcessor)
+            {
+                headTasks *= Words.Length;
                 depth++;
             }
 
@@ -671,6 +762,7 @@ namespace NFSRaider.Raider
             public HashState[] States { get; }
             public List<LaneHit> Hits { get; } = new List<LaneHit>();
             public int Iterations { get; set; }
+            public int ReportedIterations { get; set; }
 
             public SearchState(VariationIndexes variationIndexes, int bufferLength)
             {

@@ -15,7 +15,7 @@ namespace NFSRaider.Keys.MainKeys.Solids
             if (gameFilter != null)
                 files = FilterPerGame(files, gameFilter.Value).Select(d => d.file).ToArray();
 
-            var solids = new HashSet<string>(FileRead.ReadFiles(files));
+            var solids = new HashSet<string>(FileRead.ReadFiles(files, cancellationToken));
 
             return solids;
         }

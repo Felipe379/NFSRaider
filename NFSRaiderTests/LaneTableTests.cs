@@ -1,6 +1,6 @@
 ﻿using NFSRaider.Enums;
 using NFSRaider.Hash;
-using NFSRaider.Raider;
+using NFSRaider.Raider.Search;
 using System.Collections.Generic;
 using System.Linq;
 using Xunit;
@@ -9,15 +9,12 @@ namespace NFSRaiderTests
 {
     public class LaneTableTests
     {
-        [Theory]
+        [Avx2Theory]
         [InlineData(HashType.Vlt)]
         [InlineData(HashType.Vlt64)]
         public void ShouldHashEveryItemAfterEveryHeadLength(HashType hashType)
         {
             var hashFactory = HashFactory.GetHashType(hashType);
-
-            if (!LaneTable.IsSupported(hashFactory))
-                return;
 
             var items = Enumerable.Range(0, 41)
                 .SelectMany(length => new[] { new string('x', length), new string((char)('a' + length % 26), length) })
@@ -35,7 +32,7 @@ namespace NFSRaiderTests
                 var expected = items.Select((item, index) => (Item: index, Hash: ReferenceHashes.Hash(hashType, headValue + item))).ToList();
                 var hits = new List<LaneHit>();
 
-                table.Search(head, headBytes, new TargetFilter(expected.Select(c => c.Hash)), expected.Select(c => c.Hash).ToHashSet(), hits);
+                table.Search(head, headBytes, new TargetFilter(expected.Select(c => c.Hash).ToHashSet()), hits);
 
                 Assert.Equal(expected, hits.Select(hit => (hit.Item, hit.Hash)).OrderBy(c => c.Item));
             }

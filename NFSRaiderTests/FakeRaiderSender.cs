@@ -11,6 +11,7 @@ namespace NFSRaiderTests
 
         public List<RaiderResult> Results { get; } = new List<RaiderResult>();
         public List<(string Title, string Text)> Messages { get; } = new List<(string Title, string Text)>();
+        public (long Tested, double Total) Progress { get; private set; }
 
         public void UpdateFormDuringBruteforce(IEnumerable<RaiderResult> results)
         {
@@ -26,6 +27,11 @@ namespace NFSRaiderTests
             {
                 Messages.Add((title, text));
             }
+        }
+
+        public void UpdateProgressDuringBruteforce(long testedCandidates, double totalCandidates)
+        {
+            Progress = (testedCandidates, totalCandidates);
         }
     }
 }

@@ -15,7 +15,7 @@ namespace NFSRaider.Keys.MainKeys.CarsPositionMarkers
             if (gameFilter != null)
                 files = FilterPerGame(files, gameFilter.Value).Select(d => d.file).ToArray();
 
-            var carsPositionMarkers = new HashSet<string>(FileRead.ReadFiles(files));
+            var carsPositionMarkers = new HashSet<string>(FileRead.ReadFiles(files, cancellationToken));
 
             return carsPositionMarkers;
         }

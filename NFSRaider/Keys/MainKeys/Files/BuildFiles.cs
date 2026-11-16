@@ -15,7 +15,7 @@ namespace NFSRaider.Keys.MainKeys.Files
             if (gameFilter != null)
                 files = FilterPerGame(files, gameFilter.Value).Select(d => d.file).ToArray();
 
-            var filesList = new HashSet<string>(FileRead.ReadFiles(files));
+            var filesList = new HashSet<string>(FileRead.ReadFiles(files, cancellationToken));
 
             return filesList;
         }

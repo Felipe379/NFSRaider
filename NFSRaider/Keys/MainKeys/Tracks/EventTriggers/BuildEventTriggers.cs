@@ -15,7 +15,7 @@ namespace NFSRaider.Keys.MainKeys.Tracks.EventTriggers
             if (gameFilter != null)
                 files = FilterPerGame(files, gameFilter.Value).Select(d => d.file).ToArray();
 
-            var eventTriggers = new HashSet<string>(FileRead.ReadFiles(files));
+            var eventTriggers = new HashSet<string>(FileRead.ReadFiles(files, cancellationToken));
 
             return eventTriggers;
         }

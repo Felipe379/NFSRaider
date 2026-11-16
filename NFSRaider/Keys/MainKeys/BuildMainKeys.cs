@@ -80,7 +80,7 @@ namespace NFSRaider.Keys.MainKeys
             };
             builders.AddRange(BuildTracks.Builders);
 
-            var sources = new List<Func<HashSet<string>>> { () => new BuildPartsList().GetAllParts() };
+            var sources = new List<Func<HashSet<string>>> { () => new BuildPartsList().GetAllParts(cancellationToken) };
             sources.AddRange(builders.Select(builder => (Func<HashSet<string>>)(() => builder.GetKeys(gameFilter, cancellationToken))));
 
             Parallel.ForEach(sources, new ParallelOptions
@@ -90,6 +90,7 @@ namespace NFSRaider.Keys.MainKeys
             }, source =>
             {
                 var keys = source();
+                cancellationToken.ThrowIfCancellationRequested();
 
                 lock (_lockObject)
                 {

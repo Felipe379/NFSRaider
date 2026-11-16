@@ -15,7 +15,7 @@ namespace NFSRaider.Keys.MainKeys.Tracks.TroughBoundaries
             if (gameFilter != null)
                 files = FilterPerGame(files, gameFilter.Value).Select(d => d.file).ToArray();
 
-            var troughBoundaries = new HashSet<string>(FileRead.ReadFiles(files));
+            var troughBoundaries = new HashSet<string>(FileRead.ReadFiles(files, cancellationToken));
 
             return troughBoundaries;
         }

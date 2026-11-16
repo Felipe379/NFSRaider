@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Xunit;
 
 namespace NFSRaiderTests
@@ -83,6 +84,25 @@ namespace NFSRaiderTests
             {
                 File.Delete(firstFile);
                 File.Delete(secondFile);
+            }
+        }
+
+        [Fact]
+        public void ShouldStopReadingFilesWhenCancelled()
+        {
+            var file = Path.GetTempFileName();
+            using var cancellationTokenSource = new CancellationTokenSource();
+            cancellationTokenSource.Cancel();
+
+            try
+            {
+                File.WriteAllLines(file, new[] { "a", "b" });
+
+                Assert.ThrowsAny<OperationCanceledException>(() => FileRead.ReadFiles(new[] { file }, cancellationTokenSource.Token));
+            }
+            finally
+            {
+                File.Delete(file);
             }
         }
     }

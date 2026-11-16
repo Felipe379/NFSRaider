@@ -16,7 +16,7 @@ namespace NFSRaider.Keys.MainKeys.FEng
             if (gameFilter != null)
                 files = FilterPerGame(files, gameFilter.Value).Select(d => d.file).ToArray();
 
-            var fngs = new HashSet<string>(FileRead.ReadFiles(files));
+            var fngs = new HashSet<string>(FileRead.ReadFiles(files, cancellationToken));
 
             fngs.UnionWith(new HashSet<string>(fngs.Select(c => Path.GetFileNameWithoutExtension(c))));
             fngs.UnionWith(new HashSet<string>(fngs.Select(c => c.ToUpperInvariant())));

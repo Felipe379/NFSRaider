@@ -15,7 +15,7 @@ namespace NFSRaider.Keys.MainKeys.Materials
             if (gameFilter != null)
                 files = FilterPerGame(files, gameFilter.Value).Select(d => d.file).ToArray();
 
-            var materials = new HashSet<string>(FileRead.ReadFiles(files));
+            var materials = new HashSet<string>(FileRead.ReadFiles(files, cancellationToken));
 
             materials.UnionWith(new HashSet<string>(materials.Select(c => c.ToUpperInvariant())));
 

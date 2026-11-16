@@ -52,7 +52,7 @@ namespace NFSRaiderTests
             var expected = new[]
             {
                 "Prefixes", "Suffixes", "WordsBetweenVariations", "Variations", "LoadedFromText", "MinVariations",
-                "MaxVariations", "ProcessorsCount", "WithRepetition", "NumericBase", "HashType", "Endianess",
+                "MaxVariations", "ProcessorsCount", "WithRepetition", "NumericBase", "HashType", "Endianness",
                 "TryToBruteforce", "UseSimd", "UseMainKeys", "UseUserKeys", "UseMergedKeys", "KeepKeyFilesLoaded", "ForceHashListCase", "LoadOptionsTab", "RaiderMode", "FilePath",
                 "FileStartOffset", "FileEndOffset", "FileReadHashes", "FileSkipHashes",
             };
@@ -66,14 +66,14 @@ namespace NFSRaiderTests
         [Fact]
         public void ShouldDeserializeConfigurationIgnoringPropertyNameCase()
         {
-            var json = "{\"endianess\":2,\"hashtype\":3,\"prefixes\":\"a\",\"withrepetition\":true}";
+            var json = "{\"endianness\":2,\"hashtype\":3,\"prefixes\":\"a\",\"withrepetition\":true}";
 
             var actual = JsonSerializer.Deserialize<RaiderConfiguration>(json, new JsonSerializerOptions
             {
                 PropertyNameCaseInsensitive = true
             });
 
-            Assert.Equal(2, actual.Endianess);
+            Assert.Equal(2, actual.Endianness);
             Assert.Equal(3, actual.HashType);
             Assert.Equal("a", actual.Prefixes);
             Assert.True(actual.WithRepetition);

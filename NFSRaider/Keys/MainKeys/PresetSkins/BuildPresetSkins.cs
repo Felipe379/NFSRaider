@@ -15,7 +15,7 @@ namespace NFSRaider.Keys.MainKeys.PresetSkins
             if (gameFilter != null)
                 files = FilterPerGame(files, gameFilter.Value).Select(d => d.file).ToArray();
 
-            var presetSkins = new HashSet<string>(FileRead.ReadFiles(files));
+            var presetSkins = new HashSet<string>(FileRead.ReadFiles(files, cancellationToken));
 
             return presetSkins;
         }

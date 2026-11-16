@@ -2,6 +2,7 @@
 using NFSRaider.Enums;
 using NFSRaider.Hash;
 using NFSRaider.Raider;
+using NFSRaider.Raider.Model;
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
@@ -59,6 +60,8 @@ namespace NFSRaiderTests
                 new[] { "ARC_GENLIGHT_01_DEINSTANCE_A1", "ARC_GENLIGHT_01_DEINSTANCE_A2" }, new[] { 0x7394C1D4UL, 0x7394C1D5UL } },
             new object[] { HashType.Bin, GenerateOption.WithoutRepetition, @"REPLAY\\JUL16\\", "T42,ORANGE,F1LM,BLUE", "", ".BIN", 3, 3,
                 new[] { @"REPLAY\JUL16\T42ORANGEF1LM.BIN" }, new[] { 0xB58FEC03UL } },
+            new object[] { HashType.Bin, GenerateOption.WithoutRepetition, "", "ZOOM,IN,OUT", "", "", 2, 2,
+                new[] { "ZOOMIN" }, new[] { 0x8AB83EDBUL } },
             new object[] { HashType.Vlt, GenerateOption.WithoutRepetition, "kenji_", "player,pass,boss,left,right,canyon", "_", "_asm07,_asm09", 4, 4,
                 new[] { "kenji_player_pass_boss_left_asm07", "kenji_player_pass_boss_right_asm09" }, new[] { 0x8C08DEC8UL, 0x6CADD214UL } },
             new object[] { HashType.Vlt, GenerateOption.WithRepetition, "", "bodykit,stock,corvettec6,custom", "_", "", 1, 3,
@@ -70,10 +73,10 @@ namespace NFSRaiderTests
         public static IEnumerable<object[]> InstancesToHandleEndianness => new[] { HashType.Bin, HashType.Vlt64 }
             .SelectMany(hashType => new List<object[]>
             {
-                new object[] { hashType, Endianness.BigEndian, true, true },
-                new object[] { hashType, Endianness.BigEndian, false, false },
-                new object[] { hashType, Endianness.LittleEndian, false, true },
-                new object[] { hashType, Endianness.LittleEndian, true, false },
+                new object[] { hashType, Endianness.BigEndian, false, true },
+                new object[] { hashType, Endianness.BigEndian, true, false },
+                new object[] { hashType, Endianness.LittleEndian, true, true },
+                new object[] { hashType, Endianness.LittleEndian, false, false },
                 new object[] { hashType, Endianness.Both, false, true },
                 new object[] { hashType, Endianness.Both, true, true },
             });
@@ -108,7 +111,7 @@ namespace NFSRaiderTests
                 .ThenBy(c => c.Value, StringComparer.Ordinal)
                 .ToList();
 
-            var sender = Run(hashType, generateOption, Endianness.LittleEndian, prefixes, suffixes, words, separators, minVariations, maxVariations, FormatTargets(hashType, targets), useSimd);
+            var sender = Run(hashType, generateOption, Endianness.BigEndian, prefixes, suffixes, words, separators, minVariations, maxVariations, FormatTargets(hashType, targets), useSimd);
 
             var actual = sender.Results
                 .Select(r => (r.Hash, r.Value))
@@ -119,6 +122,8 @@ namespace NFSRaiderTests
 
             Assert.Equal(expected, actual);
             Assert.Contains(sender.Messages, m => m.Text == $"{targets.Count} unique hashes identified");
+            Assert.True(sender.Progress.Total > 0);
+            Assert.Equal(sender.Progress.Total, (double)sender.Progress.Tested);
             Assert.All(sender.Results, r =>
             {
                 Assert.Equal(HashStatus.Known, r.Status);
@@ -130,7 +135,7 @@ namespace NFSRaiderTests
         [MemberData(nameof(InstancesToFindKnownGameHashes))]
         public void ShouldFindKnownGameHashes(HashType hashType, GenerateOption generateOption, string prefixes, string words, string separators, string suffixes, int minVariations, int maxVariations, string[] expectedValues, ulong[] expectedHashes)
         {
-            var sender = Run(hashType, generateOption, Endianness.LittleEndian, prefixes, suffixes, words, separators, minVariations, maxVariations, FormatTargets(hashType, expectedHashes));
+            var sender = Run(hashType, generateOption, Endianness.BigEndian, prefixes, suffixes, words, separators, minVariations, maxVariations, FormatTargets(hashType, expectedHashes));
 
             var expected = expectedHashes.Zip(expectedValues).OrderBy(c => c.First).ToList();
             var actual = sender.Results.Select(r => (r.Hash, r.Value)).Distinct().OrderBy(c => c.Hash).ToList();
@@ -151,7 +156,7 @@ namespace NFSRaiderTests
                 .ToList();
 
             var hashFactory = new RecordingHashFactory();
-            var unhash = CreateUnhash(new FakeRaiderSender(), hashFactory, generateOption, Endianness.LittleEndian, FormatTargets(HashType.Bin, new[] { 0x12345678UL }), prefixes, suffixes, words, separators, minVariations, maxVariations, processorCount);
+            var unhash = CreateUnhash(new FakeRaiderSender(), hashFactory, generateOption, Endianness.BigEndian, FormatTargets(HashType.Bin, new[] { 0x12345678UL }), prefixes, suffixes, words, separators, minVariations, maxVariations, processorCount);
             unhash.Raid(CancellationToken.None);
 
             var actual = hashFactory.HashedValues.OrderBy(c => c, StringComparer.Ordinal).ToList();
@@ -169,7 +174,7 @@ namespace NFSRaiderTests
                 .Append(variations)
                 .Select(value => ReferenceHashes.Hash(HashType.Vlt, value));
 
-            var sender = Run(HashType.Vlt, GenerateOption.WithoutRepetition, Endianness.LittleEndian, "", "", variations, "", 1, 1, FormatTargets(HashType.Vlt, targets));
+            var sender = Run(HashType.Vlt, GenerateOption.WithoutRepetition, Endianness.BigEndian, "", "", variations, "", 1, 1, FormatTargets(HashType.Vlt, targets));
 
             var expected = expectedValues.OrderBy(v => v, StringComparer.Ordinal);
             var actual = sender.Results.Select(r => r.Value).Distinct().OrderBy(v => v, StringComparer.Ordinal);
@@ -183,7 +188,7 @@ namespace NFSRaiderTests
         {
             var targets = new[] { "a", "b", "ab", "ba", variations }.Select(value => ReferenceHashes.Hash(HashType.Vlt, value));
 
-            var sender = Run(HashType.Vlt, GenerateOption.WithoutRepetition, Endianness.LittleEndian, "", "", variations, "", 1, 2, FormatTargets(HashType.Vlt, targets));
+            var sender = Run(HashType.Vlt, GenerateOption.WithoutRepetition, Endianness.BigEndian, "", "", variations, "", 1, 2, FormatTargets(HashType.Vlt, targets));
 
             Assert.Empty(sender.Results);
             Assert.Contains(sender.Messages, m => m.Text.StartsWith("No groups found to generate variations!"));
@@ -194,7 +199,7 @@ namespace NFSRaiderTests
         {
             var targets = new[] { "", "[1-2-0]", "{[1-2-0]}" }.Select(value => ReferenceHashes.Hash(HashType.Vlt, value));
 
-            var sender = Run(HashType.Vlt, GenerateOption.WithoutRepetition, Endianness.LittleEndian, "", "", "{[1-2-0]}", "", 1, 2, FormatTargets(HashType.Vlt, targets));
+            var sender = Run(HashType.Vlt, GenerateOption.WithoutRepetition, Endianness.BigEndian, "", "", "{[1-2-0]}", "", 1, 2, FormatTargets(HashType.Vlt, targets));
 
             Assert.Empty(sender.Results);
         }
@@ -223,7 +228,7 @@ namespace NFSRaiderTests
         {
             var target = ReferenceHashes.Hash(hashType, "");
 
-            var sender = Run(hashType, GenerateOption.WithRepetition, Endianness.LittleEndian, "", "", "", "", 1, 1, FormatTargets(hashType, new[] { target }));
+            var sender = Run(hashType, GenerateOption.WithRepetition, Endianness.BigEndian, "", "", "", "", 1, 1, FormatTargets(hashType, new[] { target }));
 
             Assert.Equal(new[] { (target, "") }, sender.Results.Select(r => (r.Hash, r.Value)).Distinct());
         }
@@ -233,7 +238,7 @@ namespace NFSRaiderTests
         {
             var target = ReferenceHashes.Hash(HashType.Bin, "CAR_HOOD_LOD0");
 
-            var sender = Run(HashType.Bin, GenerateOption.WithRepetition, Endianness.LittleEndian, "CAR_,TRUCK_", ",_LOD0", "SPOILER,HOOD,X", ",_,-", 1, 1, FormatTargets(HashType.Bin, new[] { target }));
+            var sender = Run(HashType.Bin, GenerateOption.WithRepetition, Endianness.BigEndian, "CAR_,TRUCK_", ",_LOD0", "SPOILER,HOOD,X", ",_,-", 1, 1, FormatTargets(HashType.Bin, new[] { target }));
 
             Assert.Single(sender.Results);
             Assert.Equal("CAR_HOOD_LOD0", sender.Results[0].Value);
@@ -246,14 +251,14 @@ namespace NFSRaiderTests
             var candidates = CandidateGenerator.Generate(new[] { "" }, words.Split(','), new[] { "", "_" }, new[] { "" }, 1, 4, true).ToList();
             var targets = FormatTargets(HashType.Bin, candidates.Where((_, index) => index % 3 == 0).Select(value => ReferenceHashes.Hash(HashType.Bin, value)).ToHashSet());
 
-            var expected = Run(HashType.Bin, GenerateOption.WithRepetition, Endianness.LittleEndian, "", "", words, ",_", 1, 4, targets).Results
+            var expected = Run(HashType.Bin, GenerateOption.WithRepetition, Endianness.BigEndian, "", "", words, ",_", 1, 4, targets).Results
                 .Select(r => (r.Hash, r.Value))
                 .OrderBy(c => c.Hash)
                 .ThenBy(c => c.Value, StringComparer.Ordinal)
                 .ToList();
 
             var sender = new FakeRaiderSender();
-            var unhash = CreateUnhash(sender, HashFactory.GetHashType(HashType.Bin), GenerateOption.WithRepetition, Endianness.LittleEndian, targets, "", "", words, ",_", 1, 4);
+            var unhash = CreateUnhash(sender, HashFactory.GetHashType(HashType.Bin), GenerateOption.WithRepetition, Endianness.BigEndian, targets, "", "", words, ",_", 1, 4);
 
             using var cancellationTokenSource = new CancellationTokenSource();
             var timer = Task.Run(() =>
@@ -282,7 +287,7 @@ namespace NFSRaiderTests
         {
             using var cancellationTokenSource = new CancellationTokenSource();
             var sender = new FakeRaiderSender();
-            var unhash = CreateUnhash(sender, new CancellingHashFactory(cancellationTokenSource, "ab"), GenerateOption.WithRepetition, Endianness.LittleEndian,
+            var unhash = CreateUnhash(sender, new CancellingHashFactory(cancellationTokenSource, "ab"), GenerateOption.WithRepetition, Endianness.BigEndian,
                 FormatTargets(HashType.Bin, new[] { ReferenceHashes.Hash(HashType.Bin, "a") }), "", "", "a,b", "", 1, 3, 1);
 
             Assert.ThrowsAny<OperationCanceledException>(() => unhash.Raid(cancellationTokenSource.Token));
@@ -301,8 +306,22 @@ namespace NFSRaiderTests
 
         private static Unhash CreateUnhash(FakeRaiderSender sender, HashFactory hashFactory, GenerateOption generateOption, Endianness endianness, string targets, string prefixes, string suffixes, string variations, string separators, int minVariations, int maxVariations, int processorCount = 0, bool useSimd = false)
         {
-            return new Unhash(sender, hashFactory, CaseFactory.GetCaseType(CaseOptions.None), generateOption, endianness, targets, 16,
-                false, false, false, true, prefixes, suffixes, variations, separators, minVariations, maxVariations, processorCount > 0 ? processorCount : Environment.ProcessorCount, useSimd);
+            return new Unhash(sender, hashFactory, CaseFactory.GetCaseType(CaseOptions.None), new UnhashOptions
+            {
+                GenerateOption = generateOption,
+                Endianness = endianness,
+                Hashes = targets,
+                NumericBase = 16,
+                TryBruteForce = true,
+                Prefixes = prefixes,
+                Suffixes = suffixes,
+                Variations = variations,
+                WordsBetweenVariations = separators,
+                MinVariations = minVariations,
+                MaxVariations = maxVariations,
+                ProcessorCount = processorCount > 0 ? processorCount : Environment.ProcessorCount,
+                UseSimd = useSimd,
+            });
         }
 
         private static string FormatTargets(HashType hashType, IEnumerable<ulong> targets)

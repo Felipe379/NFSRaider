@@ -7,7 +7,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
-namespace NFSRaider.Raider
+namespace NFSRaider.Raider.Search
 {
     public class Vlt64LaneTable : LaneTable
     {
@@ -20,44 +20,10 @@ namespace NFSRaider.Raider
         public Vlt64LaneTable(byte[][] items) : base(items, BlockLength, LaneCount)
         {
             Words = new Vector256<ulong>[RowsCount];
-            var lanes = new ulong[LaneCount];
-
-            for (int rest = 0; rest < BlockLength; rest++)
-            {
-                for (int batch = 0; batch < Batches[rest].Length; batch++)
-                {
-                    var batchItems = Batches[rest][batch];
-                    var wordsCount = (Blocks[rest][batch] + 1) * BlockWords;
-                    var row = Rows[rest][batch];
-                    var placed = new byte[batchItems.Length][];
-
-                    for (int lane = 0; lane < batchItems.Length; lane++)
-                    {
-                        placed[lane] = new byte[wordsCount * WordSize];
-                        items[batchItems[lane]].CopyTo(placed[lane], rest);
-                    }
-
-                    for (int word = 0; word < wordsCount; word++)
-                    {
-                        for (int lane = 0; lane < LaneCount; lane++)
-                        {
-                            lanes[lane] = lane < placed.Length ? BinaryPrimitives.ReadUInt64LittleEndian(placed[lane].AsSpan(word * WordSize)) : 0;
-                        }
-
-                        Words[row + word] = Create(lanes);
-                    }
-
-                    for (int lane = 0; lane < LaneCount; lane++)
-                    {
-                        lanes[lane] = lane < batchItems.Length ? (ulong)ItemLengths[batchItems[lane]] : 0;
-                    }
-
-                    Words[row + wordsCount] = Create(lanes);
-                }
-            }
+            FillWords(items, BlockLength, LaneCount, WordSize);
         }
 
-        public override void Search(HashState head, ReadOnlySpan<byte> headBytes, TargetFilter filter, HashSet<ulong> hashes, List<LaneHit> hits)
+        public override void Search(HashState head, ReadOnlySpan<byte> headBytes, TargetFilter filter, List<LaneHit> hits)
         {
             var rest = headBytes[head.Length..];
             Span<byte> restBlock = stackalloc byte[BlockLength];
@@ -112,15 +78,15 @@ namespace NFSRaider.Raider
                 for (int lane = 0; lane < batchItems.Length; lane++)
                 {
                     var hash = headBytes.IsEmpty && ItemLengths[batchItems[lane]] == 0 ? 0 : results[lane];
-                    if (filter.MayContain(hash) && hashes.Contains(hash))
+                    if (filter.Contains(hash))
                         hits.Add(new LaneHit { Item = batchItems[lane], Hash = hash });
                 }
             }
         }
 
-        private static Vector256<ulong> Create(ulong[] lanes)
+        protected override void SetWord(int row, ulong[] lanes)
         {
-            return Vector256.Create(lanes[0], lanes[1], lanes[2], lanes[3]);
+            Words[row] = Vector256.Create(lanes[0], lanes[1], lanes[2], lanes[3]);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

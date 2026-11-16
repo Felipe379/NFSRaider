@@ -6,5 +6,6 @@ namespace NFSRaider.Raider
     {
         void UpdateFormDuringBruteforce(IEnumerable<RaiderResult> results);
         void GenericMessageBoxDuringBruteForce(string title, string text);
+        void UpdateProgressDuringBruteforce(long testedCandidates, double totalCandidates);
     }
 }

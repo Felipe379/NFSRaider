@@ -74,6 +74,8 @@ namespace NFSRaider.Keys
             }
             else
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 if (_keysCache?.IsLoaded == true)
                 {
                     _keysCache.Clear();
@@ -82,7 +84,7 @@ namespace NFSRaider.Keys
 
                 unresolvedKeys = new BuildUnresolvedKeys().GetUnresolvedKeys(gameFilter, cancellationToken);
                 var loadedKeys = _useMergedKeysFile
-                    ? UseMergedKeysFile()
+                    ? UseMergedKeysFile(cancellationToken)
                     : GetKeys(gameFilter, cancellationToken);
 
                 if (_keysCache != null)
@@ -96,6 +98,7 @@ namespace NFSRaider.Keys
                     keys = loadedKeys;
                 }
 
+                cancellationToken.ThrowIfCancellationRequested();
                 GC.Collect();
             }
 
@@ -198,13 +201,13 @@ namespace NFSRaider.Keys
             }
         }
 
-        private static HashSet<string> UseMergedKeysFile()
+        private static HashSet<string> UseMergedKeysFile(CancellationToken cancellationToken)
         {
             var mergedKeys = new HashSet<string>();
             if (!File.Exists(MergedKeysFile))
                 File.WriteAllText(MergedKeysFile, string.Empty, new UTF8Encoding(true));
 
-            mergedKeys = FileRead.ReadFiles(new List<string> { MergedKeysFile });
+            mergedKeys = FileRead.ReadFiles(new List<string> { MergedKeysFile }, cancellationToken);
 
             return mergedKeys;
         }

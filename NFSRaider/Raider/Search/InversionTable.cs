@@ -1,14 +1,17 @@
 ﻿using System;
 using System.Runtime.CompilerServices;
 
-namespace NFSRaider.Raider
+namespace NFSRaider.Raider.Search
 {
     public class InversionTable
     {
         private const uint Golden = 0x9E3779B1;
+        private const int FilterBitsPerEntry = 8;
 
         private Slot[] Slots { get; }
+        private ulong[] Filter { get; }
         private int Shift { get; }
+        private int FilterShift { get; }
         private int Mask { get; }
 
         public int Capacity { get; }
@@ -21,20 +24,32 @@ namespace NFSRaider.Raider
                 bits++;
             }
 
+            var filterBits = 6;
+            while ((1L << filterBits) < (long)FilterBitsPerEntry * capacity)
+            {
+                filterBits++;
+            }
+
             Capacity = capacity;
             Shift = 32 - bits;
+            FilterShift = 32 - filterBits;
             Mask = (1 << bits) - 1;
             Slots = new Slot[1 << bits];
+            Filter = new ulong[1 << (filterBits - 6)];
         }
 
         public void Clear()
         {
             Array.Clear(Slots);
+            Array.Clear(Filter);
         }
 
         public void Add(uint key, int payload)
         {
-            var slot = Home(key);
+            var hash = key * Golden;
+            var slot = (int)(hash >> Shift);
+            var bit = hash >> FilterShift;
+            Filter[bit >> 6] |= 1UL << (int)(bit & 63);
 
             while (Slots[slot].Value != 0)
             {
@@ -47,7 +62,13 @@ namespace NFSRaider.Raider
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int First(uint key)
         {
-            return Find(Home(key), key);
+            var hash = key * Golden;
+            var bit = hash >> FilterShift;
+
+            if ((Filter[bit >> 6] & (1UL << (int)(bit & 63))) == 0)
+                return -1;
+
+            return Find((int)(hash >> Shift), key);
         }
 
         public int Next(int slot, uint key)
@@ -72,12 +93,6 @@ namespace NFSRaider.Raider
             }
 
             return -1;
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private int Home(uint key)
-        {
-            return (int)((key * Golden) >> Shift);
         }
 
         private struct Slot

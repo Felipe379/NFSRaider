@@ -3,6 +3,7 @@ using NFSRaider.Case;
 using NFSRaider.Enums;
 using NFSRaider.Hash;
 using NFSRaider.Keys;
+using NFSRaider.Keys.MainKeys.PartsLists;
 using NFSRaider.Keys.UnresolvedKeys;
 using NFSRaider.Results;
 using System;
@@ -109,6 +110,30 @@ namespace NFSRaiderTests
             Assert.Equal(expectedFromCache, keyValuePairs.ContainsKey(cachedHash));
             Assert.Equal(expectedFromCache, unresolvedKeyValuePairs.TryGetValue(unresolvedHash, out var unresolved) && unresolved.SequenceEqual(cachedUnresolved.Take(2)));
             Assert.True(keysCache.Matches(false, false, false, null));
+        }
+
+        [Fact]
+        public void ShouldKeepKeysCacheWhenCancelledBeforeLoadingTheKeys()
+        {
+            using var cancellationTokenSource = new CancellationTokenSource();
+            cancellationTokenSource.Cancel();
+            var keysCache = new KeysCache();
+            keysCache.Store(new[] { "cached" }, new List<RaiderResult>(), false, false, false, null);
+
+            Assert.ThrowsAny<OperationCanceledException>(() =>
+                new BuildKeys(HashFactory.GetHashType(HashType.Bin), CaseFactory.GetCaseType(CaseOptions.None), true, false, false, 1, keysCache)
+                    .GetKeyValue(new HashSet<ulong>(), new Dictionary<ulong, List<string>>(), new Dictionary<ulong, List<RaiderResult>>(), cancellationToken: cancellationTokenSource.Token));
+
+            Assert.True(keysCache.Matches(false, false, false, null));
+        }
+
+        [Fact]
+        public void ShouldStopBuildingThePartsListWhenCancelled()
+        {
+            using var cancellationTokenSource = new CancellationTokenSource();
+            cancellationTokenSource.Cancel();
+
+            Assert.ThrowsAny<OperationCanceledException>(() => new BuildPartsList().GetAllParts(cancellationTokenSource.Token));
         }
 
         [Fact]

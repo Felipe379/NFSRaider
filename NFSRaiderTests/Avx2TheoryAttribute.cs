@@ -1,0 +1,14 @@
+﻿using System.Runtime.Intrinsics.X86;
+using Xunit;
+
+namespace NFSRaiderTests
+{
+    public class Avx2TheoryAttribute : TheoryAttribute
+    {
+        public Avx2TheoryAttribute()
+        {
+            if (!Avx2.IsSupported)
+                Skip = "AVX2 is not supported on this machine.";
+        }
+    }
+}

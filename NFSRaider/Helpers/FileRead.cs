@@ -2,11 +2,14 @@
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading;
 
 namespace NFSRaider.Helpers
 {
     public static class FileRead
     {
+        private const int CancellationCheckMask = 0xFFFF;
+
         private static ConcurrentDictionary<string, (DateTime LastWrite, long Length, string[] Lines)> LinesCache { get; } =
             new ConcurrentDictionary<string, (DateTime LastWrite, long Length, string[] Lines)>();
 
@@ -36,12 +39,23 @@ namespace NFSRaider.Helpers
             }
         }
 
-        public static HashSet<string> ReadFiles(IEnumerable<string> files)
+        public static HashSet<string> ReadFiles(IEnumerable<string> files, CancellationToken cancellationToken = default)
         {
             var keys = new HashSet<string>();
+            var lineCount = 0;
 
             foreach (var file in files)
-                keys.UnionWith(File.ReadLines(file));
+            {
+                foreach (var line in File.ReadLines(file))
+                {
+                    if ((++lineCount & CancellationCheckMask) == 0)
+                        cancellationToken.ThrowIfCancellationRequested();
+
+                    keys.Add(line);
+                }
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
 
             return keys;
         }

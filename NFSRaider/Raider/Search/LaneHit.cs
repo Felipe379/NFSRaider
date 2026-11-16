@@ -1,4 +1,4 @@
-﻿namespace NFSRaider.Raider
+﻿namespace NFSRaider.Raider.Search
 {
     public struct LaneHit
     {

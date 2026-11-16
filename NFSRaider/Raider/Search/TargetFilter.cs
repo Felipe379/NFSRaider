@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
-namespace NFSRaider.Raider
+namespace NFSRaider.Raider.Search
 {
     public class TargetFilter
     {
@@ -9,9 +9,12 @@ namespace NFSRaider.Raider
         private const ulong Mask = (1UL << BitsLog2) - 1;
 
         private ulong[] Bits { get; } = new ulong[(1 << BitsLog2) / 64];
+        private HashSet<ulong> Hashes { get; }
 
-        public TargetFilter(IEnumerable<ulong> hashes)
+        public TargetFilter(HashSet<ulong> hashes)
         {
+            Hashes = hashes;
+
             foreach (var hash in hashes)
             {
                 var index = Index(hash);
@@ -20,10 +23,10 @@ namespace NFSRaider.Raider
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool MayContain(ulong hash)
+        public bool Contains(ulong hash)
         {
             var index = Index(hash);
-            return (Bits[index >> 6] & (1UL << (int)(index & 63))) != 0;
+            return (Bits[index >> 6] & (1UL << (int)(index & 63))) != 0 && Hashes.Contains(hash);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -1,6 +1,7 @@
 ﻿using NFSRaider.Enums;
 using NFSRaider.Hash;
-using NFSRaider.Raider;
+using NFSRaider.Raider.Model;
+using NFSRaider.Raider.Search;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -52,8 +53,18 @@ namespace NFSRaiderTests
             };
 
             var results = new ConcurrentBag<(ulong Hash, string Value)>();
-            var search = new BruteforceSearch(HashFactory.GetHashType(HashType.Bin), targets, withRepetition, (hash, value) => results.Add((hash, value)),
-                words.Split(','), prefixes.Split(','), suffixes.Split(','), minVariations, maxVariations, separatorsList.Length, false, budget);
+            var search = new BruteforceSearch(HashFactory.GetHashType(HashType.Bin), targets, (hash, value) => results.Add((hash, value)), new BruteforceSearchOptions
+            {
+                Words = words.Split(','),
+                Prefixes = prefixes.Split(','),
+                Suffixes = suffixes.Split(','),
+                WithRepetition = withRepetition,
+                MinCount = minVariations,
+                MaxCount = maxVariations,
+                SeparatorsCount = separatorsList.Length,
+                InversionBudget = budget,
+                InversionTailDepth = tailDepth,
+            });
 
             for (int count = minVariations; count <= maxVariations; count++)
             {
@@ -63,13 +74,15 @@ namespace NFSRaiderTests
             var actual = results.Distinct().OrderBy(c => c.Value, StringComparer.Ordinal).ToList();
 
             Assert.Equal(expected, actual);
+            Assert.Equal(search.TotalCandidates, (double)search.TestedCandidates);
         }
 
         [Theory]
-        [InlineData(HashType.VltBin, ",_LOD")]
-        [InlineData(HashType.VltVlt, ",_LOD")]
-        [InlineData(HashType.VltVlt, ",_A,_BB,_CCC,_DDDD,_E,_F,_G,_LOD")]
-        public void ShouldFindOnlyOuterTargetsWhenSearchingInnerTargets(HashType hashType, string suffixes)
+        [InlineData(HashType.VltBin, ",_LOD", false)]
+        [InlineData(HashType.VltVlt, ",_LOD", false)]
+        [InlineData(HashType.VltVlt, ",_A,_BB,_CCC,_DDDD,_E,_F,_G,_LOD", false)]
+        [InlineData(HashType.VltBin, ",_LOD", true)]
+        public void ShouldFindOnlyOuterTargetsWhenSearchingInnerTargets(HashType hashType, string suffixes, bool withoutInnerTargets)
         {
             var innerHashType = hashType == HashType.VltBin ? HashType.Bin : HashType.Vlt;
             var candidates = CandidateGenerator.Generate(new[] { "CAR_", "" }, new[] { "a", "bb", "c" }, new[] { "_" }, suffixes.Split(','), 1, 3, true).Distinct().ToList();
@@ -77,12 +90,21 @@ namespace NFSRaiderTests
             var innerOnly = candidates.Where((_, index) => index % 5 == 1).ToList();
             var targets = found.Select(value => ReferenceHashes.Hash(hashType, value)).ToHashSet();
             var innerTargets = found.Concat(innerOnly).Select(value => ReferenceHashes.Hash(innerHashType, value)).ToHashSet();
-            var expected = found.OrderBy(c => c, StringComparer.Ordinal).ToList();
+            var expected = withoutInnerTargets ? new List<string>() : found.OrderBy(c => c, StringComparer.Ordinal).ToList();
 
             var results = new ConcurrentBag<(ulong Hash, string Value)>();
-            var search = new BruteforceSearch(HashFactory.GetHashType(hashType), targets, true, (hash, value) => results.Add((hash, value)),
-                new[] { "a", "bb", "c" }, new[] { "CAR_", "" }, suffixes.Split(','), 1, 3, 1, true);
-            search.UseInnerTargets(innerTargets);
+            var search = new BruteforceSearch(HashFactory.GetHashType(hashType), targets, (hash, value) => results.Add((hash, value)), new BruteforceSearchOptions
+            {
+                Words = new[] { "a", "bb", "c" },
+                Prefixes = new[] { "CAR_", "" },
+                Suffixes = suffixes.Split(','),
+                WithRepetition = true,
+                MinCount = 1,
+                MaxCount = 3,
+                SeparatorsCount = 1,
+                UseSimd = true,
+            });
+            search.UseInnerTargets(withoutInnerTargets ? new HashSet<ulong>() : innerTargets);
 
             for (int count = 1; count <= 3; count++)
             {
@@ -91,6 +113,7 @@ namespace NFSRaiderTests
 
             Assert.Equal(expected, results.Select(r => r.Value).Distinct().OrderBy(c => c, StringComparer.Ordinal));
             Assert.All(results, r => Assert.Equal(ReferenceHashes.Hash(hashType, r.Value), r.Hash));
+            Assert.Equal(search.TotalCandidates, (double)search.TestedCandidates);
         }
 
         [Theory]
@@ -105,11 +128,21 @@ namespace NFSRaiderTests
             var targets = new HashSet<ulong> { hashFactory.Hash(first), hashFactory.Hash(last) };
             using var cancellationTokenSource = new CancellationTokenSource();
             var results = new ConcurrentBag<string>();
-            var search = new BruteforceSearch(hashFactory, targets, true, (_, value) =>
+            var search = new BruteforceSearch(hashFactory, targets, (_, value) =>
             {
                 results.Add(value);
                 cancellationTokenSource.Cancel();
-            }, words, new[] { "" }, new[] { "" }, 3, 3, 1, true);
+            }, new BruteforceSearchOptions
+            {
+                Words = words,
+                Prefixes = new[] { "" },
+                Suffixes = new[] { "" },
+                WithRepetition = true,
+                MinCount = 3,
+                MaxCount = 3,
+                SeparatorsCount = 1,
+                UseSimd = true,
+            });
 
             var exception = Record.Exception(() => search.Run(3, new[] { "_" }, 2, cancellationTokenSource.Token));
 
@@ -127,8 +160,17 @@ namespace NFSRaiderTests
             var words = Enumerable.Range(0, wordsCount).Select(i => "word" + i).ToArray();
             var expected = new[] { words[0], words[wordsCount / 2], words[^1] };
             var results = new ConcurrentBag<string>();
-            var search = new BruteforceSearch(hashFactory, expected.Select(hashFactory.Hash).ToHashSet(), true, (_, value) => results.Add(value),
-                words, new[] { "" }, new[] { "" }, 1, 1, 1, true);
+            var search = new BruteforceSearch(hashFactory, expected.Select(hashFactory.Hash).ToHashSet(), (_, value) => results.Add(value), new BruteforceSearchOptions
+            {
+                Words = words,
+                Prefixes = new[] { "" },
+                Suffixes = new[] { "" },
+                WithRepetition = true,
+                MinCount = 1,
+                MaxCount = 1,
+                SeparatorsCount = 1,
+                UseSimd = true,
+            });
 
             search.Run(1, new[] { "" }, 2, CancellationToken.None);
 

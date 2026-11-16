@@ -15,7 +15,7 @@ namespace NFSRaider.Keys.MainKeys.Brands
             if (gameFilter != null)
                 files = FilterPerGame(files, gameFilter.Value).Select(d => d.file).ToArray();
 
-            var brands = new HashSet<string>(FileRead.ReadFiles(files));
+            var brands = new HashSet<string>(FileRead.ReadFiles(files, cancellationToken));
 
             return brands;
         }

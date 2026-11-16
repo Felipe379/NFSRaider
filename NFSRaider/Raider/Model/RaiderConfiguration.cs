@@ -13,7 +13,7 @@
         public bool? WithRepetition { get; set; }
         public int? NumericBase { get; set; }
         public int? HashType { get; set; }
-        public int? Endianess { get; set; }
+        public int? Endianness { get; set; }
         public bool? TryToBruteforce { get; set; }
         public bool? UseSimd { get; set; }
         public bool? UseMainKeys { get; set; }

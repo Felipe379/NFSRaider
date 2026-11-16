@@ -15,7 +15,7 @@ namespace NFSRaider.Keys.MainKeys.Global
             if (gameFilter != null)
                 files = FilterPerGame(files, gameFilter.Value).Select(d => d.file).ToArray();
 
-            var global = new HashSet<string>(FileRead.ReadFiles(files));
+            var global = new HashSet<string>(FileRead.ReadFiles(files, cancellationToken));
 
             return global;
         }

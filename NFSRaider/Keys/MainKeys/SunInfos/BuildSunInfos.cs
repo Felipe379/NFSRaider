@@ -15,7 +15,7 @@ namespace NFSRaider.Keys.MainKeys.SunInfos
             if (gameFilter != null)
                 files = FilterPerGame(files, gameFilter.Value).Select(d => d.file).ToArray();
 
-            var sunInfos = new HashSet<string>(FileRead.ReadFiles(files));
+            var sunInfos = new HashSet<string>(FileRead.ReadFiles(files, cancellationToken));
 
             return sunInfos;
         }

@@ -9,8 +9,10 @@ using NFSRaider.Keys.MainKeys.PartsLists.UndercoverCG;
 using NFSRaider.Keys.MainKeys.PartsLists.Underground1;
 using NFSRaider.Keys.MainKeys.PartsLists.Underground2;
 using NFSRaider.Keys.MainKeys.PartsLists.World;
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 
 namespace NFSRaider.Keys.MainKeys.PartsLists
 {
@@ -23,19 +25,22 @@ namespace NFSRaider.Keys.MainKeys.PartsLists
             .Concat(new BuildCars().GetKeys(Game.Undercover))
             );
 
-        public HashSet<string> GetAllParts()
+        public HashSet<string> GetAllParts(CancellationToken cancellationToken = default)
         {
-            var allParts = new HashSet<string>(
-                new BuildCarbonPartsList().GetAllCarbonParts()
-                .Concat(new BuildProStreetPartsList().GetAllProStreetParts())
-                .Concat(new BuildUndercoverCGPartsList().GetAllUndercoverCGParts())
-                .Concat(new BuildUndercoverPartsList().GetAllUndercoverParts())
-                );
+            var allParts = new HashSet<string>();
+
+            AddGameParts(allParts, cancellationToken,
+                () => new BuildCarbonPartsList().GetAllCarbonParts(),
+                () => new BuildProStreetPartsList().GetAllProStreetParts(),
+                () => new BuildUndercoverCGPartsList().GetAllUndercoverCGParts(),
+                () => new BuildUndercoverPartsList().GetAllUndercoverParts());
 
             foreach (var lod in Lods.List)
             {
                 foreach (var car in CarList)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
+
                     allParts.Add(car + lod);
                     foreach (var part in Parts.List)
                     {
@@ -44,15 +49,23 @@ namespace NFSRaider.Keys.MainKeys.PartsLists
                 }
             }
 
-            allParts.UnionWith(
-                new BuildHotPursuit2PartsList().GetAllHotPursuit2Parts()
-                .Concat(new BuildUnderground1PartsList().GetAllUnderground1Parts())
-                .Concat(new BuildUnderground2PartsList().GetAllUnderground2Parts())
-                .Concat(new BuildMostWantedPartsList().GetAllMostWantedParts())
-                .Concat(new BuildWorldPartsList().GetAllWorldParts())
-                );
+            AddGameParts(allParts, cancellationToken,
+                () => new BuildHotPursuit2PartsList().GetAllHotPursuit2Parts(),
+                () => new BuildUnderground1PartsList().GetAllUnderground1Parts(),
+                () => new BuildUnderground2PartsList().GetAllUnderground2Parts(),
+                () => new BuildMostWantedPartsList().GetAllMostWantedParts(),
+                () => new BuildWorldPartsList().GetAllWorldParts());
 
             return allParts;
+        }
+
+        private static void AddGameParts(HashSet<string> allParts, CancellationToken cancellationToken, params Func<IEnumerable<string>>[] gameParts)
+        {
+            foreach (var parts in gameParts)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                allParts.UnionWith(parts());
+            }
         }
     }
 }
