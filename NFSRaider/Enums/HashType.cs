@@ -12,9 +12,9 @@ namespace NFSRaider.Enums
         Vlt = 2,
         [Display(Name = "VLT64")]
         Vlt64 = 4,
-        [Display(Name = "VLT+BIN")]
+        [Display(Name = "VLT(BIN)")]
         VltBin = 8,
-        [Display(Name = "VLT+VLT")]
+        [Display(Name = "VLT(VLT)")]
         VltVlt = 16,
     }
 }

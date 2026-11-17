@@ -20,5 +20,6 @@ namespace NFSRaider.Raider.Model
         public int MaxVariations { get; set; }
         public int ProcessorCount { get; set; }
         public bool UseSimd { get; set; }
+        public Game? GameFilter { get; set; }
     }
 }

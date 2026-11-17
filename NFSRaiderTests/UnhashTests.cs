@@ -163,6 +163,7 @@ namespace NFSRaiderTests
 
             Assert.Equal(expected.Count, actual.Count);
             Assert.Equal(expected, actual);
+            Assert.InRange(hashFactory.MaxRunning, 1, processorCount);
         }
 
         [Theory]

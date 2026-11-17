@@ -1,4 +1,6 @@
-﻿using NFSRaider.Hash;
+﻿using NFSRaider.Enums;
+using NFSRaider.Hash;
+using NFSRaider.Helpers;
 using NFSRaider.Raider.Model;
 using System;
 using System.Collections.Generic;
@@ -77,7 +79,7 @@ namespace NFSRaider.Raider.Search
         public void UseInnerTargets(HashSet<ulong> innerTargets)
         {
             if (!(HashFactory is VltBin || HashFactory is VltVlt))
-                throw new InvalidOperationException($"Inner targets are only supported for {nameof(VltBin)} and {nameof(VltVlt)}.");
+                throw new InvalidOperationException($"Inner targets are only supported for {HashType.VltBin.GetDisplayName()} and {HashType.VltVlt.GetDisplayName()}.");
 
             UseTargets(HashFactory is VltBin ? new Bin() : new Vlt(), innerTargets);
             Prepared = true;

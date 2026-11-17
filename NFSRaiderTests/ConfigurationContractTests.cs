@@ -11,24 +11,28 @@ namespace NFSRaiderTests
 {
     public class ConfigurationContractTests
     {
-        public static IEnumerable<object[]> InstancesToKeepComboBoxIndexes => new List<object[]>
+        public static IEnumerable<object[]> InstancesToKeepConfigurationValues => new List<object[]>
         {
-            new object[] { HashType.Bin, 0 },
-            new object[] { HashType.Vlt, 1 },
-            new object[] { HashType.Vlt64, 2 },
-            new object[] { HashType.VltBin, 3 },
-            new object[] { HashType.VltVlt, 4 },
-            new object[] { Endianness.BigEndian, 0 },
-            new object[] { Endianness.LittleEndian, 1 },
-            new object[] { Endianness.Both, 2 },
-            new object[] { NumericBase.Hexadecimal, 0 },
-            new object[] { NumericBase.Decimal, 1 },
-            new object[] { NumericBase.Octal, 2 },
-            new object[] { NumericBase.Binary, 3 },
-            new object[] { CaseOptions.None, 0 },
-            new object[] { CaseOptions.Uppercase, 1 },
-            new object[] { CaseOptions.Lowercase, 2 },
-            new object[] { CaseOptions.All, 3 },
+            new object[] { HashType.Bin, "Bin" },
+            new object[] { HashType.Vlt, "Vlt" },
+            new object[] { HashType.Vlt64, "Vlt64" },
+            new object[] { HashType.VltBin, "VltBin" },
+            new object[] { HashType.VltVlt, "VltVlt" },
+            new object[] { Endianness.BigEndian, "BigEndian" },
+            new object[] { Endianness.LittleEndian, "LittleEndian" },
+            new object[] { Endianness.Both, "Both" },
+            new object[] { NumericBase.Hexadecimal, "Hexadecimal" },
+            new object[] { NumericBase.Decimal, "Decimal" },
+            new object[] { NumericBase.Octal, "Octal" },
+            new object[] { NumericBase.Binary, "Binary" },
+            new object[] { CaseOptions.None, "None" },
+            new object[] { CaseOptions.Uppercase, "Uppercase" },
+            new object[] { CaseOptions.Lowercase, "Lowercase" },
+            new object[] { CaseOptions.All, "All" },
+            new object[] { RaiderMode.Unhasher, "Unhasher" },
+            new object[] { RaiderMode.Hasher, "Hasher" },
+            new object[] { FileLayoutFieldType.Read, "Read" },
+            new object[] { FileLayoutFieldType.Skip, "Skip" },
         };
 
         public static IEnumerable<object[]> InstancesToKeepResultsFileValues => new List<object[]>
@@ -42,8 +46,8 @@ namespace NFSRaiderTests
             new object[] { HashType.Bin, "BIN" },
             new object[] { HashType.Vlt, "VLT" },
             new object[] { HashType.Vlt64, "VLT64" },
-            new object[] { HashType.VltBin, "VLT+BIN" },
-            new object[] { HashType.VltVlt, "VLT+VLT" },
+            new object[] { HashType.VltBin, "VLT(BIN)" },
+            new object[] { HashType.VltVlt, "VLT(VLT)" },
         };
 
         [Fact]
@@ -54,7 +58,7 @@ namespace NFSRaiderTests
                 "Prefixes", "Suffixes", "WordsBetweenVariations", "Variations", "LoadedFromText", "MinVariations",
                 "MaxVariations", "ProcessorsCount", "WithRepetition", "NumericBase", "HashType", "Endianness",
                 "TryToBruteforce", "UseSimd", "UseMainKeys", "UseUserKeys", "UseMergedKeys", "KeepKeyFilesLoaded", "ForceHashListCase", "LoadOptionsTab", "RaiderMode", "FilePath",
-                "FileStartOffset", "FileEndOffset", "FileReadHashes", "FileSkipHashes",
+                "FileStartOffset", "FileEndOffset", "FileLayout", "FileRemoveDuplicates",
             };
 
             using var json = JsonDocument.Parse(JsonSerializer.Serialize(new RaiderConfiguration()));
@@ -66,25 +70,29 @@ namespace NFSRaiderTests
         [Fact]
         public void ShouldDeserializeConfigurationIgnoringPropertyNameCase()
         {
-            var json = "{\"endianness\":2,\"hashtype\":3,\"prefixes\":\"a\",\"withrepetition\":true}";
+            var json = "{\"endianness\":\"Both\",\"hashtype\":\"VltBin\",\"prefixes\":\"a\",\"withrepetition\":true,\"filelayout\":[{\"type\":\"Skip\",\"size\":4}]}";
 
-            var actual = JsonSerializer.Deserialize<RaiderConfiguration>(json, new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true
-            });
+            var actual = JsonSerializer.Deserialize<RaiderConfiguration>(json, RaiderConfiguration.JsonOptions);
 
-            Assert.Equal(2, actual.Endianness);
-            Assert.Equal(3, actual.HashType);
+            Assert.Equal(Endianness.Both, actual.Endianness);
+            Assert.Equal(HashType.VltBin, actual.HashType);
             Assert.Equal("a", actual.Prefixes);
             Assert.True(actual.WithRepetition);
             Assert.Null(actual.MinVariations);
+            Assert.Equal(FileLayoutFieldType.Skip, Assert.Single(actual.FileLayout).Type);
+        }
+
+        [Fact]
+        public void ShouldRejectEnumsAsNumbers()
+        {
+            Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<RaiderConfiguration>("{\"HashType\":1}", RaiderConfiguration.JsonOptions));
         }
 
         [Theory]
-        [MemberData(nameof(InstancesToKeepComboBoxIndexes))]
-        public void ShouldKeepComboBoxIndexes(Enum value, int expected)
+        [MemberData(nameof(InstancesToKeepConfigurationValues))]
+        public void ShouldKeepConfigurationValues(Enum value, string expected)
         {
-            Assert.Equal(expected, Array.IndexOf(Enum.GetValues(value.GetType()), value));
+            Assert.Equal($"\"{expected}\"", JsonSerializer.Serialize(value, value.GetType(), RaiderConfiguration.JsonOptions));
         }
 
         [Theory]

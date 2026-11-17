@@ -39,8 +39,11 @@ namespace NFSRaider
             BtnLoadFile.Enabled = isFromFile;
             TxtFileStartOffset.Enabled = isFromFile && isUnhasher;
             TxtFileEndOffset.Enabled = isFromFile && isUnhasher;
-            TxtFileReadHashes.Enabled = isFromFile && isUnhasher;
-            TxtFileSkipHashes.Enabled = isFromFile && isUnhasher;
+            LstFileLayout.Enabled = isFromFile && isUnhasher;
+            CboFileLayoutType.Enabled = isFromFile && isUnhasher;
+            TxtFileLayoutSize.Enabled = isFromFile && isUnhasher && CboFileLayoutType.SelectedIndex == (int)FileLayoutFieldType.Skip;
+            BtnAddFileLayoutField.Enabled = isFromFile && isUnhasher;
+            ChkFileRemoveDuplicates.Enabled = isFromFile;
 
             TxtLoadFromText.Enabled = isFromText;
             CboNumericBase.Enabled = isFromText && isUnhasher;

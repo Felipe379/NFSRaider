@@ -1,4 +1,6 @@
-﻿using NFSRaider.Raider.Model;
+﻿using NFSRaider.Enums;
+using NFSRaider.Helpers;
+using NFSRaider.Raider.Model;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -22,10 +24,7 @@ namespace NFSRaider
                     using (var r = new StreamReader(fileDialog.FileName))
                     {
                         var json = r.ReadToEnd();
-                        var importedData = JsonSerializer.Deserialize<RaiderConfiguration>(json, new JsonSerializerOptions
-                        {
-                            PropertyNameCaseInsensitive = true
-                        });
+                        var importedData = JsonSerializer.Deserialize<RaiderConfiguration>(json, RaiderConfiguration.JsonOptions);
 
                         if (importedData == null)
                             return;
@@ -69,7 +68,12 @@ namespace NFSRaider
                             if (File.Exists(importedData.FilePath))
                                 LoadFile(importedData.FilePath);
                             else
-                                SetStatus($"File from the imported configuration was not found: {importedData.FilePath}");
+                            {
+                                FilePath = null;
+                                LblFileLoaded.Text = "No file loaded";
+                                ToolTipNFSRaider.SetToolTip(LblFileLoaded, string.Empty);
+                                ShowStatus($"File from the imported configuration was not found: {importedData.FilePath}");
+                            }
                         }
 
                         if (!string.IsNullOrWhiteSpace(importedData.FileStartOffset))
@@ -78,11 +82,11 @@ namespace NFSRaider
                         if (!string.IsNullOrWhiteSpace(importedData.FileEndOffset))
                             TxtFileEndOffset.Text = importedData.FileEndOffset;
 
-                        if (!string.IsNullOrWhiteSpace(importedData.FileReadHashes))
-                            TxtFileReadHashes.Text = importedData.FileReadHashes;
+                        if (importedData.FileLayout != null)
+                            SetFileLayout(importedData.FileLayout);
 
-                        if (!string.IsNullOrWhiteSpace(importedData.FileSkipHashes))
-                            TxtFileSkipHashes.Text = importedData.FileSkipHashes;
+                        if (importedData.FileRemoveDuplicates.HasValue)
+                            ChkFileRemoveDuplicates.Checked = importedData.FileRemoveDuplicates.Value;
 
                         if (!string.IsNullOrWhiteSpace(importedData.Prefixes))
                             TxtPrefixes.Text = importedData.Prefixes;
@@ -125,9 +129,16 @@ namespace NFSRaider
             return Math.Clamp(value ?? numeric.Value, numeric.Minimum, numeric.Maximum);
         }
 
-        private static int GetValidIndex(ComboBox comboBox, int? index)
+        private static int GetValidIndex<TEnum>(ComboBox comboBox, TEnum? value) where TEnum : struct, Enum
         {
-            return index >= 0 && index < comboBox.Items.Count ? index.Value : comboBox.SelectedIndex;
+            var index = value?.GetIndex() ?? -1;
+
+            return index >= 0 ? index : comboBox.SelectedIndex;
+        }
+
+        private static TEnum GetSelectedValue<TEnum>(ComboBox comboBox) where TEnum : struct, Enum
+        {
+            return EnumHelper.GetValueAt<TEnum>(comboBox.SelectedIndex);
         }
 
         private void MenuExportConfigurationToolStripMenuItem_Click(object sender, EventArgs e)
@@ -145,27 +156,27 @@ namespace NFSRaider
                     MinVariations = NumMinVariations.Value,
                     MaxVariations = NumMaxVariations.Value,
                     ProcessorsCount = NumProcessorsCount.Value,
-                    NumericBase = CboNumericBase.SelectedIndex,
+                    NumericBase = GetSelectedValue<NumericBase>(CboNumericBase),
                     WithRepetition = ChkBruteforceWithRepetition.Checked,
-                    Endianness = CboEndianness.SelectedIndex,
-                    HashType = CboHashTypes.SelectedIndex,
+                    Endianness = GetSelectedValue<Endianness>(CboEndianness),
+                    HashType = GetSelectedValue<HashType>(CboHashTypes),
                     TryToBruteforce = ChkTryToBruteforce.Checked,
                     UseSimd = MenuUseSimdToolStripMenuItem.Checked,
                     UseMainKeys = ChkUseMainKeys.Checked,
                     UseUserKeys = ChkUseUserKeys.Checked,
                     UseMergedKeys = ChkUseMergedKeys.Checked,
                     KeepKeyFilesLoaded = ChkKeepKeyFilesLoaded.Checked,
-                    ForceHashListCase = CboForceHashListCase.SelectedIndex,
+                    ForceHashListCase = GetSelectedValue<CaseOptions>(CboForceHashListCase),
                     LoadOptionsTab = TabLoadOptions.SelectedIndex,
-                    RaiderMode = CboRaiderMode.SelectedIndex,
+                    RaiderMode = GetSelectedValue<RaiderMode>(CboRaiderMode),
                     FilePath = FilePath,
                     FileStartOffset = TxtFileStartOffset.Text,
                     FileEndOffset = TxtFileEndOffset.Text,
-                    FileReadHashes = TxtFileReadHashes.Text,
-                    FileSkipHashes = TxtFileSkipHashes.Text,
+                    FileLayout = GetFileLayout(),
+                    FileRemoveDuplicates = ChkFileRemoveDuplicates.Checked,
                 };
 
-                var dataToExportJson = JsonSerializer.Serialize(dataToExport);
+                var dataToExportJson = JsonSerializer.Serialize(dataToExport, RaiderConfiguration.JsonOptions);
 
                 using var saveFileDialog = new SaveFileDialog();
                 saveFileDialog.Filter = "JSON Files (*.json)|*.json";

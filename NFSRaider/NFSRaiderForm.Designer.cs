@@ -36,12 +36,17 @@
             GrpLoadOptions = new System.Windows.Forms.GroupBox();
             TabLoadOptions = new System.Windows.Forms.TabControl();
             TabPageFromFile = new System.Windows.Forms.TabPage();
-            TxtFileReadHashes = new System.Windows.Forms.TextBox();
-            LblReadHashes = new System.Windows.Forms.Label();
+            ChkFileRemoveDuplicates = new System.Windows.Forms.CheckBox();
+            BtnAddFileLayoutField = new System.Windows.Forms.Button();
+            TxtFileLayoutSize = new System.Windows.Forms.TextBox();
+            CboFileLayoutType = new System.Windows.Forms.ComboBox();
+            LstFileLayout = new System.Windows.Forms.ListView();
+            ColFileLayoutNumber = new System.Windows.Forms.ColumnHeader();
+            ColFileLayoutType = new System.Windows.Forms.ColumnHeader();
+            ColFileLayoutSize = new System.Windows.Forms.ColumnHeader();
+            LblFileLoaded = new System.Windows.Forms.Label();
             LblStartOffset = new System.Windows.Forms.Label();
-            TxtFileSkipHashes = new System.Windows.Forms.TextBox();
             LblEndOffset = new System.Windows.Forms.Label();
-            LblSkipHashes = new System.Windows.Forms.Label();
             TxtFileStartOffset = new System.Windows.Forms.TextBox();
             TxtFileEndOffset = new System.Windows.Forms.TextBox();
             TabPageFromText = new System.Windows.Forms.TabPage();
@@ -142,7 +147,7 @@
             BtnLoadFile.Location = new System.Drawing.Point(7, 7);
             BtnLoadFile.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             BtnLoadFile.Name = "BtnLoadFile";
-            BtnLoadFile.Size = new System.Drawing.Size(144, 27);
+            BtnLoadFile.Size = new System.Drawing.Size(183, 27);
             BtnLoadFile.TabIndex = 0;
             BtnLoadFile.Text = "Load file";
             ToolTipNFSRaider.SetToolTip(BtnLoadFile, "Choose the file to read the hashes (Unhasher) or the strings (Hasher) from");
@@ -175,8 +180,8 @@
             // 
             // TabLoadOptions
             // 
-            TabLoadOptions.Controls.Add(TabPageFromFile);
             TabLoadOptions.Controls.Add(TabPageFromText);
+            TabLoadOptions.Controls.Add(TabPageFromFile);
             TabLoadOptions.Location = new System.Drawing.Point(7, 22);
             TabLoadOptions.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             TabLoadOptions.Name = "TabLoadOptions";
@@ -187,13 +192,15 @@
             // 
             // TabPageFromFile
             // 
-            TabPageFromFile.Controls.Add(TxtFileReadHashes);
+            TabPageFromFile.Controls.Add(ChkFileRemoveDuplicates);
+            TabPageFromFile.Controls.Add(BtnAddFileLayoutField);
+            TabPageFromFile.Controls.Add(TxtFileLayoutSize);
+            TabPageFromFile.Controls.Add(CboFileLayoutType);
+            TabPageFromFile.Controls.Add(LstFileLayout);
+            TabPageFromFile.Controls.Add(LblFileLoaded);
             TabPageFromFile.Controls.Add(BtnLoadFile);
-            TabPageFromFile.Controls.Add(LblReadHashes);
             TabPageFromFile.Controls.Add(LblStartOffset);
-            TabPageFromFile.Controls.Add(TxtFileSkipHashes);
             TabPageFromFile.Controls.Add(LblEndOffset);
-            TabPageFromFile.Controls.Add(LblSkipHashes);
             TabPageFromFile.Controls.Add(TxtFileStartOffset);
             TabPageFromFile.Controls.Add(TxtFileEndOffset);
             TabPageFromFile.Location = new System.Drawing.Point(4, 24);
@@ -201,90 +208,139 @@
             TabPageFromFile.Name = "TabPageFromFile";
             TabPageFromFile.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
             TabPageFromFile.Size = new System.Drawing.Size(197, 300);
-            TabPageFromFile.TabIndex = 0;
+            TabPageFromFile.TabIndex = 1;
             TabPageFromFile.Text = "File";
             TabPageFromFile.UseVisualStyleBackColor = true;
             // 
-            // TxtFileReadHashes
+            // ChkFileRemoveDuplicates
             // 
-            TxtFileReadHashes.Location = new System.Drawing.Point(7, 148);
-            TxtFileReadHashes.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            TxtFileReadHashes.Name = "TxtFileReadHashes";
-            TxtFileReadHashes.Size = new System.Drawing.Size(144, 23);
-            TxtFileReadHashes.TabIndex = 6;
-            TxtFileReadHashes.Text = "0";
-            ToolTipNFSRaider.SetToolTip(TxtFileReadHashes, "Number of hashes read before skipping");
-            TxtFileReadHashes.Leave += TxtFileReadHashes_Leave;
+            ChkFileRemoveDuplicates.AutoSize = true;
+            ChkFileRemoveDuplicates.Checked = true;
+            ChkFileRemoveDuplicates.CheckState = System.Windows.Forms.CheckState.Checked;
+            ChkFileRemoveDuplicates.Location = new System.Drawing.Point(7, 274);
+            ChkFileRemoveDuplicates.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            ChkFileRemoveDuplicates.Name = "ChkFileRemoveDuplicates";
+            ChkFileRemoveDuplicates.Size = new System.Drawing.Size(176, 19);
+            ChkFileRemoveDuplicates.TabIndex = 10;
+            ChkFileRemoveDuplicates.Text = "Remove duplicated entries";
+            ToolTipNFSRaider.SetToolTip(ChkFileRemoveDuplicates, "Keep only the first occurrence of each hash (Unhasher) or string (Hasher)");
+            ChkFileRemoveDuplicates.UseVisualStyleBackColor = true;
             // 
-            // LblReadHashes
+            // BtnAddFileLayoutField
             // 
-            LblReadHashes.AutoSize = true;
-            LblReadHashes.Location = new System.Drawing.Point(7, 128);
-            LblReadHashes.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
-            LblReadHashes.Name = "LblReadHashes";
-            LblReadHashes.Size = new System.Drawing.Size(72, 15);
-            LblReadHashes.TabIndex = 5;
-            LblReadHashes.Text = "Read hashes";
+            BtnAddFileLayoutField.Location = new System.Drawing.Point(7, 199);
+            BtnAddFileLayoutField.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            BtnAddFileLayoutField.Name = "BtnAddFileLayoutField";
+            BtnAddFileLayoutField.Size = new System.Drawing.Size(30, 23);
+            BtnAddFileLayoutField.TabIndex = 3;
+            BtnAddFileLayoutField.Text = "+";
+            ToolTipNFSRaider.SetToolTip(BtnAddFileLayoutField, "Add the field after the selected row, or at the end");
+            BtnAddFileLayoutField.UseVisualStyleBackColor = true;
+            BtnAddFileLayoutField.Click += BtnAddFileLayoutField_Click;
+            // 
+            // TxtFileLayoutSize
+            // 
+            TxtFileLayoutSize.Enabled = false;
+            TxtFileLayoutSize.Location = new System.Drawing.Point(115, 199);
+            TxtFileLayoutSize.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            TxtFileLayoutSize.Name = "TxtFileLayoutSize";
+            TxtFileLayoutSize.Size = new System.Drawing.Size(75, 23);
+            TxtFileLayoutSize.TabIndex = 5;
+            TxtFileLayoutSize.Text = "0x3";
+            ToolTipNFSRaider.SetToolTip(TxtFileLayoutSize, "Bytes to skip: decimal number or hexadecimal number starting with 0x");
+            // 
+            // CboFileLayoutType
+            // 
+            CboFileLayoutType.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            CboFileLayoutType.FormattingEnabled = true;
+            CboFileLayoutType.Location = new System.Drawing.Point(41, 199);
+            CboFileLayoutType.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            CboFileLayoutType.Name = "CboFileLayoutType";
+            CboFileLayoutType.Size = new System.Drawing.Size(70, 23);
+            CboFileLayoutType.TabIndex = 4;
+            CboFileLayoutType.SelectedIndexChanged += CboFileLayoutType_SelectedIndexChanged;
+            // 
+            // LstFileLayout
+            // 
+            LstFileLayout.Columns.AddRange(new System.Windows.Forms.ColumnHeader[] { ColFileLayoutNumber, ColFileLayoutType, ColFileLayoutSize });
+            LstFileLayout.FullRowSelect = true;
+            LstFileLayout.GridLines = true;
+            LstFileLayout.HeaderStyle = System.Windows.Forms.ColumnHeaderStyle.Nonclickable;
+            LstFileLayout.HideSelection = false;
+            LstFileLayout.Location = new System.Drawing.Point(7, 58);
+            LstFileLayout.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            LstFileLayout.Name = "LstFileLayout";
+            LstFileLayout.Size = new System.Drawing.Size(183, 136);
+            LstFileLayout.TabIndex = 2;
+            ToolTipNFSRaider.SetToolTip(LstFileLayout, "Layout of one record, repeated from the start offset to the end offset. Read reads one hash of the selected hash type, Skip ignores the given amount of bytes.\r\nRight click to delete or move the selected rows");
+            LstFileLayout.UseCompatibleStateImageBehavior = false;
+            LstFileLayout.View = System.Windows.Forms.View.Details;
+            LstFileLayout.ClientSizeChanged += LstFileLayout_ClientSizeChanged;
+            LstFileLayout.KeyDown += LstFileLayout_KeyDown;
+            // 
+            // ColFileLayoutNumber
+            // 
+            ColFileLayoutNumber.Text = "";
+            ColFileLayoutNumber.Width = 30;
+            // 
+            // ColFileLayoutType
+            // 
+            ColFileLayoutType.Text = "Type";
+            ColFileLayoutType.Width = 70;
+            // 
+            // ColFileLayoutSize
+            // 
+            ColFileLayoutSize.Text = "Size";
+            ColFileLayoutSize.Width = 70;
+            // 
+            // LblFileLoaded
+            // 
+            LblFileLoaded.AutoEllipsis = true;
+            LblFileLoaded.Location = new System.Drawing.Point(7, 38);
+            LblFileLoaded.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
+            LblFileLoaded.Name = "LblFileLoaded";
+            LblFileLoaded.Size = new System.Drawing.Size(183, 15);
+            LblFileLoaded.TabIndex = 1;
+            LblFileLoaded.Text = "No file loaded";
             // 
             // LblStartOffset
             // 
             LblStartOffset.AutoSize = true;
-            LblStartOffset.Location = new System.Drawing.Point(7, 38);
+            LblStartOffset.Location = new System.Drawing.Point(7, 229);
             LblStartOffset.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblStartOffset.Name = "LblStartOffset";
             LblStartOffset.Size = new System.Drawing.Size(64, 15);
-            LblStartOffset.TabIndex = 1;
+            LblStartOffset.TabIndex = 6;
             LblStartOffset.Text = "Start offset";
-            // 
-            // TxtFileSkipHashes
-            // 
-            TxtFileSkipHashes.Location = new System.Drawing.Point(7, 193);
-            TxtFileSkipHashes.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            TxtFileSkipHashes.Name = "TxtFileSkipHashes";
-            TxtFileSkipHashes.Size = new System.Drawing.Size(144, 23);
-            TxtFileSkipHashes.TabIndex = 8;
-            TxtFileSkipHashes.Text = "0";
-            ToolTipNFSRaider.SetToolTip(TxtFileSkipHashes, "Number of hashes skipped after each read block");
-            TxtFileSkipHashes.Leave += TxtFileSkipHashes_Leave;
             // 
             // LblEndOffset
             // 
             LblEndOffset.AutoSize = true;
-            LblEndOffset.Location = new System.Drawing.Point(7, 83);
+            LblEndOffset.Location = new System.Drawing.Point(102, 229);
             LblEndOffset.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblEndOffset.Name = "LblEndOffset";
             LblEndOffset.Size = new System.Drawing.Size(60, 15);
-            LblEndOffset.TabIndex = 3;
+            LblEndOffset.TabIndex = 8;
             LblEndOffset.Text = "End offset";
-            // 
-            // LblSkipHashes
-            // 
-            LblSkipHashes.AutoSize = true;
-            LblSkipHashes.Location = new System.Drawing.Point(7, 173);
-            LblSkipHashes.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
-            LblSkipHashes.Name = "LblSkipHashes";
-            LblSkipHashes.Size = new System.Drawing.Size(68, 15);
-            LblSkipHashes.TabIndex = 7;
-            LblSkipHashes.Text = "Skip hashes";
             // 
             // TxtFileStartOffset
             // 
-            TxtFileStartOffset.Location = new System.Drawing.Point(7, 58);
+            TxtFileStartOffset.Location = new System.Drawing.Point(7, 247);
             TxtFileStartOffset.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             TxtFileStartOffset.Name = "TxtFileStartOffset";
-            TxtFileStartOffset.Size = new System.Drawing.Size(144, 23);
-            TxtFileStartOffset.TabIndex = 2;
+            TxtFileStartOffset.Size = new System.Drawing.Size(88, 23);
+            TxtFileStartOffset.TabIndex = 7;
             TxtFileStartOffset.Text = "0";
             ToolTipNFSRaider.SetToolTip(TxtFileStartOffset, "Decimal number or hexadecimal number starting with 0x");
             TxtFileStartOffset.Leave += TxtFileStartOffset_Leave;
             // 
             // TxtFileEndOffset
             // 
-            TxtFileEndOffset.Location = new System.Drawing.Point(7, 103);
+            TxtFileEndOffset.Location = new System.Drawing.Point(102, 247);
             TxtFileEndOffset.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             TxtFileEndOffset.Name = "TxtFileEndOffset";
-            TxtFileEndOffset.Size = new System.Drawing.Size(144, 23);
-            TxtFileEndOffset.TabIndex = 4;
+            TxtFileEndOffset.Size = new System.Drawing.Size(88, 23);
+            TxtFileEndOffset.TabIndex = 9;
             TxtFileEndOffset.Text = "0";
             ToolTipNFSRaider.SetToolTip(TxtFileEndOffset, "Decimal number or hexadecimal number starting with 0x.\r\n0 reads until the end of the file");
             TxtFileEndOffset.Leave += TxtFileEndOffset_Leave;
@@ -298,7 +354,7 @@
             TabPageFromText.Name = "TabPageFromText";
             TabPageFromText.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
             TabPageFromText.Size = new System.Drawing.Size(197, 300);
-            TabPageFromText.TabIndex = 1;
+            TabPageFromText.TabIndex = 0;
             TabPageFromText.Text = "Text";
             TabPageFromText.UseVisualStyleBackColor = true;
             // 
@@ -336,7 +392,7 @@
             CboHashTypes.Name = "CboHashTypes";
             CboHashTypes.Size = new System.Drawing.Size(117, 23);
             CboHashTypes.TabIndex = 1;
-            ToolTipNFSRaider.SetToolTip(CboHashTypes, "Hash algorithm used to hash and compare the strings");
+            ToolTipNFSRaider.SetToolTip(CboHashTypes, "Hash algorithm used to hash and compare the strings.\r\nVLT(BIN): VLT hash of the BIN hash written as 0x hex text.\r\nVLT(VLT): VLT hash of the VLT hash written as 0x hex text");
             CboHashTypes.SelectedIndexChanged += CboHashTypes_SelectedIndexChanged;
             // 
             // CboEndianness
@@ -348,7 +404,7 @@
             CboEndianness.Name = "CboEndianness";
             CboEndianness.Size = new System.Drawing.Size(172, 23);
             CboEndianness.TabIndex = 0;
-            ToolTipNFSRaider.SetToolTip(CboEndianness, "Byte order of the loaded hashes: big-endian, little-endian or both");
+            ToolTipNFSRaider.SetToolTip(CboEndianness, "Byte order of the loaded hashes: big-endian, little-endian or both.\r\nBig-endian: files from PowerPC consoles (Xbox 360, PS3, GameCube, Wii) and hashes typed as their real value.\r\nLittle-endian: files from PC (and PS2, Xbox) and bytes copied from their hex.\r\nNote: some file formats of the PowerPC consoles may still use little-endian");
             CboEndianness.SelectedIndexChanged += CboEndianness_SelectedIndexChanged;
             // 
             // TxtPrefixes
@@ -760,7 +816,6 @@
             LblStatus.Name = "LblStatus";
             LblStatus.Size = new System.Drawing.Size(84, 15);
             LblStatus.TabIndex = 20;
-            LblStatus.Text = "No file loaded.";
             // 
             // CboForceHashListCase
             // 
@@ -1064,8 +1119,6 @@
         private System.Windows.Forms.Label LblTextTotalHashes;
         private System.Windows.Forms.Label LblTextCollidingStrings;
         private System.Windows.Forms.Label LblCollidingStrings;
-        private System.Windows.Forms.TextBox TxtFileSkipHashes;
-        private System.Windows.Forms.Label LblSkipHashes;
         private System.Windows.Forms.GroupBox GrpBruteforceOptions;
         private System.Windows.Forms.Label LblWordsBetweenVariations;
         private System.Windows.Forms.Label LblBruteforceOptionsMax;
@@ -1074,8 +1127,6 @@
         private System.Windows.Forms.TextBox TxtSearch;
         private System.Windows.Forms.Button BtnSearchPrevious;
         private System.Windows.Forms.Button BtnSearchNext;
-        private System.Windows.Forms.TextBox TxtFileReadHashes;
-        private System.Windows.Forms.Label LblReadHashes;
         private System.Windows.Forms.Label LblStatus;
         private System.Windows.Forms.CheckBox ChkTryToBruteforce;
         private System.Windows.Forms.CheckBox ChkBruteforceWithRepetition;
@@ -1092,6 +1143,15 @@
         private System.Windows.Forms.TabControl TabLoadOptions;
         private System.Windows.Forms.TabPage TabPageFromFile;
         private System.Windows.Forms.TabPage TabPageFromText;
+        private System.Windows.Forms.Label LblFileLoaded;
+        private System.Windows.Forms.ListView LstFileLayout;
+        private System.Windows.Forms.ColumnHeader ColFileLayoutNumber;
+        private System.Windows.Forms.ColumnHeader ColFileLayoutType;
+        private System.Windows.Forms.ColumnHeader ColFileLayoutSize;
+        private System.Windows.Forms.ComboBox CboFileLayoutType;
+        private System.Windows.Forms.TextBox TxtFileLayoutSize;
+        private System.Windows.Forms.Button BtnAddFileLayoutField;
+        private System.Windows.Forms.CheckBox ChkFileRemoveDuplicates;
         private System.Windows.Forms.ComboBox CboRaiderMode;
         private System.Windows.Forms.CheckBox ChkCaseSensitive;
         private System.Windows.Forms.ComboBox CboNumericBase;

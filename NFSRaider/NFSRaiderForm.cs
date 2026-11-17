@@ -28,19 +28,23 @@ namespace NFSRaider
             FillComboBox<HashType>(CboHashTypes);
             FillComboBox<RaiderMode>(CboRaiderMode);
             FillComboBox<NumericBase>(CboNumericBase);
+            FillComboBox<FileLayoutFieldType>(CboFileLayoutType);
             UpdateControlsState();
             LstUnhashed.ContextMenuStrip = new ContextMenuStrip();
             LstUnhashed.ContextMenuStrip.Opening += LstUnhashedContextMenu_Opening;
+            LstFileLayout.ContextMenuStrip = new ContextMenuStrip();
+            LstFileLayout.ContextMenuStrip.Opening += LstFileLayoutContextMenu_Opening;
             UpdateListColumns();
             ChkBruteforceWithRepetition.Checked = Convert.ToBoolean((int)GenerateOption.WithRepetition);
             ChkCaseSensitive.Checked = new[] { StringComparison.CurrentCulture, StringComparison.InvariantCulture, StringComparison.Ordinal }.Contains(StringComparison.OrdinalIgnoreCase);
-            CboForceHashListCase.SelectedIndex = (int)CaseOptions.None;
-            CboEndianness.SelectedIndex = (int)Endianness.BigEndian;
-            CboHashTypes.SelectedIndex = Array.IndexOf(Enum.GetValues<HashType>(), HashType.Bin);
-            CboRaiderMode.SelectedIndex = (int)RaiderMode.Unhasher;
-            CboNumericBase.SelectedIndex = (int)NumericBase.Hexadecimal;
+            CboForceHashListCase.SelectedIndex = CaseOptions.None.GetIndex();
+            CboEndianness.SelectedIndex = Endianness.BigEndian.GetIndex();
+            CboHashTypes.SelectedIndex = HashType.Bin.GetIndex();
+            CboRaiderMode.SelectedIndex = RaiderMode.Unhasher.GetIndex();
+            CboNumericBase.SelectedIndex = NumericBase.Hexadecimal.GetIndex();
+            CboFileLayoutType.SelectedIndex = FileLayoutFieldType.Read.GetIndex();
+            FitFileLayoutColumns();
             LblTimeElapsed.Text = string.Empty;
-            Status = LblStatus.Text;
             NumProcessorsCount.Maximum = Environment.ProcessorCount;
             NumProcessorsCount.Value = Math.Max(1, Environment.ProcessorCount / 2);
 
@@ -59,7 +63,6 @@ namespace NFSRaider
 
         private List<RaiderResult> ResultsSource { get; set; } = new List<RaiderResult>();
         private string FilePath { get; set; }
-        private string Status { get; set; }
         private GenerateOption GenerateOption { get; set; }
         private Endianness UnhashingEndianness { get; set; }
         private ResultsColumn? SortColumn { get; set; }
@@ -137,13 +140,8 @@ namespace NFSRaider
         private void LoadFile(string filePath)
         {
             FilePath = filePath;
-            SetStatus($"File loaded in {FilePath}");
-        }
-
-        private void SetStatus(string text)
-        {
-            Status = text;
-            ShowStatus(text);
+            LblFileLoaded.Text = Path.GetFileName(FilePath);
+            ToolTipNFSRaider.SetToolTip(LblFileLoaded, FilePath);
         }
 
         private void ShowStatus(string text)
@@ -181,28 +179,26 @@ namespace NFSRaider
             var message = string.Empty;
             var startOffset = 0L;
             var endOffset = 0L;
-            var readHashes = 0;
-            var skipHashes = 0;
+            List<FileLayoutField> layout = null;
 
             if (string.IsNullOrWhiteSpace(FilePath) || !File.Exists(FilePath))
                 message += $"- File not found.{Environment.NewLine}";
 
-            if (!(ChkUseMainKeys.Checked || ChkUseUserKeys.Checked || ChkUseMergedKeys.Checked))
-                message += $"- You must either use the keys files or try to bruteforce.{Environment.NewLine}";
-
             if (RaiderMode == RaiderMode.Unhasher)
             {
+                if (!(ChkUseMainKeys.Checked || ChkUseUserKeys.Checked || ChkUseMergedKeys.Checked))
+                    message += $"- You must use at least one of the keys files.{Environment.NewLine}";
+
                 if (!Numeric.TryParseOffset(TxtFileStartOffset.Text, out startOffset))
                     message += $"- Start offset must be a positive decimal number or a hexadecimal number starting with 0x.{Environment.NewLine}";
 
                 if (!Numeric.TryParseOffset(TxtFileEndOffset.Text, out endOffset))
                     message += $"- End offset must be a positive decimal number or a hexadecimal number starting with 0x.{Environment.NewLine}";
 
-                if (!int.TryParse(TxtFileReadHashes.Text, out readHashes) || readHashes < 0)
-                    message += $"- Read hashes must be a number equal or greater than zero.{Environment.NewLine}";
+                layout = GetFileLayout();
 
-                if (!int.TryParse(TxtFileSkipHashes.Text, out skipHashes) || skipHashes < 0)
-                    message += $"- Skip hashes must be a number equal or greater than zero.{Environment.NewLine}";
+                if (layout.Count > 0 && layout.All(f => f.Type == FileLayoutFieldType.Skip))
+                    message += $"- Layout must have at least one Read row.{Environment.NewLine}";
             }
 
             if (ShowValidationErrors(message))
@@ -213,11 +209,11 @@ namespace NFSRaider
             if (RaiderMode == RaiderMode.Unhasher)
             {
                 var buildKeys = new BuildKeys(HashFactory, CaseFactory, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, NumProcessorsCount.Value, ActiveKeysCache);
-                raid = new FileUnhash(this, HashFactory, FilePath, UnhashingEndianness, buildKeys, startOffset, endOffset, readHashes, skipHashes).UnhashFromFile;
+                raid = new FileUnhash(this, HashFactory, FilePath, UnhashingEndianness, buildKeys, startOffset, endOffset, layout, ChkFileRemoveDuplicates.Checked).UnhashFromFile;
             }
             else
             {
-                raid = new FileHash(this, HashFactory, FilePath).HashFromFile;
+                raid = new FileHash(this, HashFactory, FilePath, ChkFileRemoveDuplicates.Checked, Convert.ToInt32(NumProcessorsCount.Value)).HashFromFile;
             }
 
             await StartRaid(cancellationToken =>
@@ -309,6 +305,7 @@ namespace NFSRaider
 
         private async Task StartRaid(Action<CancellationToken> raid, TimeElapsed timer, TaskCreationOptions creationOptions = TaskCreationOptions.DenyChildAttach)
         {
+            ShowStatus(string.Empty);
             CancellationTokenSource = new CancellationTokenSource();
             var cancellationToken = CancellationTokenSource.Token;
 
@@ -354,8 +351,6 @@ namespace NFSRaider
                 MessageBox.Show("Stopped!", "Results", MessageBoxButtons.OK, MessageBoxIcon.Information);
             else
                 MessageBox.Show("Completed!", "Results", MessageBoxButtons.OK, MessageBoxIcon.Information);
-
-            ShowStatus(Status);
         }
 
         private static void ReleaseMemory()
@@ -403,18 +398,6 @@ namespace NFSRaider
         {
             if (string.IsNullOrWhiteSpace(TxtFileEndOffset.Text))
                 TxtFileEndOffset.Text = "0";
-        }
-
-        private void TxtFileReadHashes_Leave(object sender, EventArgs e)
-        {
-            if (string.IsNullOrWhiteSpace(TxtFileReadHashes.Text))
-                TxtFileReadHashes.Text = "0";
-        }
-
-        private void TxtFileSkipHashes_Leave(object sender, EventArgs e)
-        {
-            if (string.IsNullOrWhiteSpace(TxtFileSkipHashes.Text))
-                TxtFileSkipHashes.Text = "0";
         }
 
         private void NumMinVariations_Leave(object sender, EventArgs e)
@@ -571,6 +554,7 @@ namespace NFSRaider
             var hashType = CboHashTypes.SelectedIndex >= 0 && CboHashTypes.SelectedIndex < hashTypes.Length ? hashTypes[CboHashTypes.SelectedIndex] : HashType.Bin;
 
             HashFactory = HashFactory.GetHashType(hashType);
+            RefreshFileLayoutHashSizes();
         }
 
         private void CboForceHashListCase_SelectedIndexChanged(object sender, EventArgs e)
@@ -599,7 +583,7 @@ namespace NFSRaider
             TxtLoadFromText.Text = string.Join(Environment.NewLine, unresolvedKeys);
             CboEndianness.SelectedIndex = (int)defaultEndianness;
             CboNumericBase.SelectedIndex = (int)defaultNumericBase;
-            TabLoadOptions.SelectedIndex = 1;
+            TabLoadOptions.SelectedTab = TabPageFromText;
         }
     }
 }

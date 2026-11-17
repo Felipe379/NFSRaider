@@ -16,30 +16,21 @@ namespace NFSRaiderTests
 {
     public class FileUnhashTests
     {
-        public static IEnumerable<object[]> InstancesToReadAndSkipHashesCorrectly => new List<object[]>
-        {
-            new object[] { 0L, 2, 1, new[] { 0UL, 1UL, 3UL, 4UL, 6UL, 7UL, 9UL } },
-            new object[] { 0L, 1, 2, new[] { 0UL, 3UL, 6UL, 9UL } },
-            new object[] { 0L, 0, 0, Enumerable.Range(0, 10).Select(i => (ulong)i).ToArray() },
-            new object[] { 8L, 0, 0, Enumerable.Range(2, 8).Select(i => (ulong)i).ToArray() },
-        };
-
         [Theory]
-        [MemberData(nameof(InstancesToReadAndSkipHashesCorrectly))]
-        public void ShouldReadAndSkipHashesCorrectly(long startOffset, int readHashes, int skipHashes, ulong[] expected)
+        [InlineData(true, new[] { 1UL, 2UL, 3UL })]
+        [InlineData(false, new[] { 1UL, 2UL, 1UL, 3UL, 2UL })]
+        public void ShouldRemoveDuplicatedHashesOnlyWhenAsked(bool removeDuplicates, ulong[] expected)
         {
             var file = Path.GetTempFileName();
 
             try
             {
-                File.WriteAllBytes(file, Enumerable.Range(0, 10).SelectMany(i => BitConverter.GetBytes((uint)i)).ToArray());
+                File.WriteAllBytes(file, new uint[] { 1, 2, 1, 3, 2 }.SelectMany(i => BitConverter.GetBytes(i)).ToArray());
 
                 var results = new List<RaiderResult>();
-                CreateFileUnhash(file, Endianness.LittleEndian, startOffset, readHashes, skipHashes).UnhashFromFile(results);
+                CreateFileUnhash(file, Endianness.LittleEndian, removeDuplicates).UnhashFromFile(results);
 
-                var actual = results.Select(r => r.Hash);
-
-                Assert.Equal(expected, actual);
+                Assert.Equal(expected, results.Select(r => r.Hash));
             }
             finally
             {
@@ -67,7 +58,7 @@ namespace NFSRaiderTests
                 File.WriteAllBytes(file, bytes);
 
                 var fromFile = new List<RaiderResult>();
-                CreateFileUnhash(file, endianness, 0, 0, 0).UnhashFromFile(fromFile);
+                CreateFileUnhash(file, endianness, true).UnhashFromFile(fromFile);
 
                 var sender = new FakeRaiderSender();
                 var unhash = new Unhash(sender, HashFactory.GetHashType(HashType.Bin), CaseFactory.GetCaseType(CaseOptions.None), new UnhashOptions
@@ -96,12 +87,78 @@ namespace NFSRaiderTests
             }
         }
 
-        private static FileUnhash CreateFileUnhash(string file, Endianness endianness, long startOffset, int readHashes, int skipHashes)
+        [Fact]
+        public void ShouldNotResolveWhenNoHashesAreRead()
+        {
+            var file = Path.GetTempFileName();
+
+            try
+            {
+                File.WriteAllBytes(file, new byte[2]);
+
+                var sender = new FakeRaiderSender();
+                var results = new List<RaiderResult>();
+                CreateFileUnhash(file, Endianness.LittleEndian, true, sender).UnhashFromFile(results);
+
+                Assert.Empty(results);
+                Assert.Equal(new[] { ("Info", "No hashes were read: the layout record doesn't fit between the start and end offsets.") }, sender.Messages);
+            }
+            finally
+            {
+                File.Delete(file);
+            }
+        }
+
+        [Fact]
+        public void ShouldUseGameFilterForKeyFiles()
+        {
+            var hashFactory = HashFactory.GetHashType(HashType.Bin);
+            var key = "NOT_IN_ANY_KEY_FILE_game";
+            var hash = hashFactory.Hash(key);
+            var file = Path.GetTempFileName();
+
+            try
+            {
+                File.WriteAllBytes(file, BitConverter.GetBytes((uint)hash));
+
+                var fileKeysCache = new KeysCache();
+                fileKeysCache.Store(new[] { key }, new List<RaiderResult>(), false, false, false, Game.Carbon);
+                var buildKeys = new BuildKeys(hashFactory, CaseFactory.GetCaseType(CaseOptions.None), false, false, false, 1, fileKeysCache);
+                var fromFile = new List<RaiderResult>();
+                new FileUnhash(new FakeRaiderSender(), hashFactory, file, Endianness.LittleEndian, buildKeys, 0, 0, Array.Empty<FileLayoutField>(), true, Game.Carbon).UnhashFromFile(fromFile);
+
+                var textKeysCache = new KeysCache();
+                textKeysCache.Store(new[] { key }, new List<RaiderResult>(), false, true, false, Game.Carbon);
+                var sender = new FakeRaiderSender();
+                new Unhash(sender, hashFactory, CaseFactory.GetCaseType(CaseOptions.None), new UnhashOptions
+                {
+                    Endianness = Endianness.Both,
+                    Hashes = "0x" + hash.ToString("x8"),
+                    NumericBase = 16,
+                    CheckUserKeys = true,
+                    Prefixes = "",
+                    Suffixes = "",
+                    Variations = "",
+                    WordsBetweenVariations = "",
+                    ProcessorCount = 1,
+                    GameFilter = Game.Carbon,
+                }, textKeysCache).Raid(default);
+
+                Assert.Contains(fromFile, r => r.Hash == hash && r.Value == key);
+                Assert.Contains(sender.Results, r => r.Hash == hash && r.Value == key);
+            }
+            finally
+            {
+                File.Delete(file);
+            }
+        }
+
+        private static FileUnhash CreateFileUnhash(string file, Endianness endianness, bool removeDuplicates, FakeRaiderSender sender = null)
         {
             var hashFactory = HashFactory.GetHashType(HashType.Bin);
             var buildKeys = new BuildKeys(hashFactory, CaseFactory.GetCaseType(CaseOptions.None), false, false, false, 1);
 
-            return new FileUnhash(new FakeRaiderSender(), hashFactory, file, endianness, buildKeys, startOffset, 0, readHashes, skipHashes);
+            return new FileUnhash(sender ?? new FakeRaiderSender(), hashFactory, file, endianness, buildKeys, 0, 0, Array.Empty<FileLayoutField>(), removeDuplicates);
         }
     }
 }

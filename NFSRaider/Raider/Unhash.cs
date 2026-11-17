@@ -36,6 +36,7 @@ namespace NFSRaider.Raider
         private bool CheckMergedKeys { get; }
         private bool TryBruteForce { get; }
         private bool UseSimd { get; }
+        private Game? GameFilter { get; }
         private KeysCache KeysCache { get; }
 
         private HashSet<ulong> Hashes { get; set; } = new HashSet<ulong>();
@@ -74,6 +75,7 @@ namespace NFSRaider.Raider
             CheckMergedKeys = options.CheckMergedKeys;
             TryBruteForce = options.TryBruteForce;
             UseSimd = options.UseSimd;
+            GameFilter = options.GameFilter;
             KeysCache = keysCache;
 
             InitializeVariations(options.Variations.SplitBy(ListSeparators, '\\'));
@@ -301,7 +303,7 @@ namespace NFSRaider.Raider
 
             try
             {
-                new BuildKeys(HashFactory, CaseFactory, CheckMainKeys, CheckUserKeys, CheckMergedKeys, ProcessorCount, KeysCache).GetKeyValue(Hashes, allParts, unresolvedParts, cancellationToken: cancellationToken);
+                new BuildKeys(HashFactory, CaseFactory, CheckMainKeys, CheckUserKeys, CheckMergedKeys, ProcessorCount, KeysCache).GetKeyValue(Hashes, allParts, unresolvedParts, GameFilter, cancellationToken);
                 completed = true;
             }
             finally
