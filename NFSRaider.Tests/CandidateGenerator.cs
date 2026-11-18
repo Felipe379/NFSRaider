@@ -1,7 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
 
-namespace NFSRaiderTests
+namespace NFSRaider.Tests
 {
     public static class CandidateGenerator
     {

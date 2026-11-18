@@ -1,12 +1,11 @@
-﻿using NFSRaider;
-using NFSRaider.Enums;
+﻿using NFSRaider.Enums;
 using NFSRaider.Results;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using Xunit;
 
-namespace NFSRaiderTests
+namespace NFSRaider.Tests
 {
     public class ResultsListTests
     {

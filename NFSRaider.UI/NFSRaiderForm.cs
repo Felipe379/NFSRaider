@@ -15,7 +15,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-namespace NFSRaider
+namespace NFSRaider.UI
 {
     public partial class NFSRaiderForm : Form, IRaiderSender
     {
@@ -343,7 +343,16 @@ namespace NFSRaider
                     ReleaseKeysCache();
 
                 var getAllKeys = new BuildKeys(HashFactory, CaseFactory, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, NumProcessorsCount.Value);
-                var keysFileCreated = getAllKeys.WriteKeysToFile();
+                var keysFileCreated = true;
+                try
+                {
+                    getAllKeys.WriteKeysToFile();
+                }
+                catch (Exception exp)
+                {
+                    MessageBox.Show($"Failed to write keys file. Error:{Environment.NewLine}{exp.Message}");
+                    keysFileCreated = false;
+                }
                 ReleaseMemory();
 
                 if (keysFileCreated)

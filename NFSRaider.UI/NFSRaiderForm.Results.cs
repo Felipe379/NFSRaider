@@ -10,7 +10,7 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 
-namespace NFSRaider
+namespace NFSRaider.UI
 {
     public partial class NFSRaiderForm
     {

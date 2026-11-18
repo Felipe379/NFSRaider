@@ -2,9 +2,9 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>$(DotNetVersion)-windows</TargetFramework>
-    <UseWindowsForms>true</UseWindowsForms>
+    <TargetFramework>$(DotNetVersion)</TargetFramework>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <OutDir>$(MSBuildThisFileDirectory)..\NFSRaider\bin\$(Configuration)\$(DotNetVersion)\</OutDir>
   </PropertyGroup>
 
   <ItemGroup>
@@ -14,15 +14,5 @@
   <ItemGroup>
     <PackageReference Include="System.CommandLine" Version="3.0.0" />
   </ItemGroup>
-
-  <Target Name="SkipKeysCopy" AfterTargets="GetCopyToOutputDirectoryItems">
-    <PropertyGroup>
-      <KeysDir>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'NFSRaider', 'Keys'))</KeysDir>
-    </PropertyGroup>
-    <ItemGroup>
-      <_SourceItemsToCopyToOutputDirectoryAlways Remove="$(KeysDir)**" />
-      <_SourceItemsToCopyToOutputDirectory Remove="$(KeysDir)**" />
-    </ItemGroup>
-  </Target>
 
 </Project>

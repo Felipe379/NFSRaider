@@ -1,10 +1,9 @@
-﻿using NFSRaider;
-using NFSRaider.Cli;
+﻿using NFSRaider.Cli;
 using System;
 using System.IO;
 using Xunit;
 
-namespace NFSRaiderTests
+namespace NFSRaider.Tests
 {
     public class ResultsWriterTests
     {

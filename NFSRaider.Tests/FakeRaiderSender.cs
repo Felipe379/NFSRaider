@@ -1,8 +1,7 @@
-﻿using NFSRaider;
-using NFSRaider.Raider;
+﻿using NFSRaider.Raider;
 using System.Collections.Generic;
 
-namespace NFSRaiderTests
+namespace NFSRaider.Tests
 {
     public class FakeRaiderSender : IRaiderSender
     {

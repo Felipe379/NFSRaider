@@ -1,5 +1,4 @@
-﻿using NFSRaider;
-using NFSRaider.Case;
+﻿using NFSRaider.Case;
 using NFSRaider.Enums;
 using NFSRaider.Hash;
 using NFSRaider.Keys;
@@ -12,7 +11,7 @@ using System.Linq;
 using System.Threading;
 using Xunit;
 
-namespace NFSRaiderTests
+namespace NFSRaider.Tests
 {
     public class BuildKeysTests
     {

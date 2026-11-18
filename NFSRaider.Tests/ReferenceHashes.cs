@@ -3,7 +3,7 @@ using System;
 using System.Buffers.Binary;
 using System.Text;
 
-namespace NFSRaiderTests
+namespace NFSRaider.Tests
 {
     public static class ReferenceHashes
     {

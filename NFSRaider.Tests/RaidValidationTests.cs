@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using Xunit;
 
-namespace NFSRaiderTests
+namespace NFSRaider.Tests
 {
     public class RaidValidationTests
     {

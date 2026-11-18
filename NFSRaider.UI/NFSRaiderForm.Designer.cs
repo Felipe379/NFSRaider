@@ -1,4 +1,4 @@
-﻿namespace NFSRaider
+﻿namespace NFSRaider.UI
 {
     partial class NFSRaiderForm
     {

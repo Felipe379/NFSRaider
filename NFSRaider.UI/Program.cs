@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Windows.Forms;
 
-namespace NFSRaider
+namespace NFSRaider.UI
 {
     static class Program
     {

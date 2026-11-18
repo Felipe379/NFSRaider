@@ -7,7 +7,7 @@ using System.Linq;
 using System.Text.Json;
 using Xunit;
 
-namespace NFSRaiderTests
+namespace NFSRaider.Tests
 {
     public class ConfigurationContractTests
     {

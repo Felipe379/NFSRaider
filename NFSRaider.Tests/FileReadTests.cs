@@ -9,7 +9,7 @@ using System.Linq;
 using System.Threading;
 using Xunit;
 
-namespace NFSRaiderTests
+namespace NFSRaider.Tests
 {
     public class FileReadTests
     {

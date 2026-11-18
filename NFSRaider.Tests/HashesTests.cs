@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using Xunit;
 
-namespace NFSRaiderTests
+namespace NFSRaider.Tests
 {
     public class HashesTests
     {

@@ -1,7 +1,7 @@
 ﻿using System.Runtime.Intrinsics.X86;
 using Xunit;
 
-namespace NFSRaiderTests
+namespace NFSRaider.Tests
 {
     public class Avx2TheoryAttribute : TheoryAttribute
     {

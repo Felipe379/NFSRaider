@@ -1,7 +1,7 @@
 ﻿using NFSRaider.Helpers;
 using Xunit;
 
-namespace NFSRaiderTests
+namespace NFSRaider.Tests
 {
     public class NumericTests
     {

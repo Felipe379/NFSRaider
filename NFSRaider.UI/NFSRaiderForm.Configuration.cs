@@ -9,7 +9,7 @@ using System.Text;
 using System.Text.Json;
 using System.Windows.Forms;
 
-namespace NFSRaider
+namespace NFSRaider.UI
 {
     public partial class NFSRaiderForm
     {

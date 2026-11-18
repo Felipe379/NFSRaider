@@ -2,7 +2,7 @@
 using NFSRaider.Hash;
 using System.Threading;
 
-namespace NFSRaiderTests
+namespace NFSRaider.Tests
 {
     public class CancellingHashFactory : HashFactory
     {

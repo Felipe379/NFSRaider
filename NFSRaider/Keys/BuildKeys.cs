@@ -11,7 +11,6 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
-using System.Windows.Forms;
 
 namespace NFSRaider.Keys
 {
@@ -210,32 +209,26 @@ namespace NFSRaider.Keys
         {
             var mergedKeys = new HashSet<string>();
             if (!File.Exists(MergedKeysFile))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(MergedKeysFile));
                 File.WriteAllText(MergedKeysFile, string.Empty, new UTF8Encoding(true));
+            }
 
             mergedKeys = FileRead.ReadFiles(new List<string> { MergedKeysFile }, cancellationToken);
 
             return mergedKeys;
         }
 
-        public bool WriteKeysToFile(Game? gameFilter = null, CancellationToken cancellationToken = default)
+        public void WriteKeysToFile(Game? gameFilter = null, CancellationToken cancellationToken = default)
         {
             var keys = GetKeys(gameFilter, cancellationToken);
-            try
+            Directory.CreateDirectory(Path.GetDirectoryName(MergedKeysFile));
+            using (var writer = new StreamWriter(MergedKeysFile, false, new UTF8Encoding(true)))
             {
-                using (var writer = new StreamWriter(MergedKeysFile, false, new UTF8Encoding(true)))
+                foreach (var key in keys)
                 {
-                    foreach (var key in keys)
-                    {
-                        writer.Write($"{key}{Environment.NewLine}");
-                    }
+                    writer.Write($"{key}{Environment.NewLine}");
                 }
-
-                return true;
-            }
-            catch (Exception exp)
-            {
-                MessageBox.Show($"Failed to write keys file. Error:{Environment.NewLine}{exp.Message}");
-                return false;
             }
         }
     }

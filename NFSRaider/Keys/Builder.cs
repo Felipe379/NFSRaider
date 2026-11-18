@@ -3,27 +3,41 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Threading;
 
 namespace NFSRaider.Keys
 {
     public abstract class Builder
     {
+        private static readonly string RootNamespace = typeof(Builder).Namespace[..typeof(Builder).Namespace.LastIndexOf('.')];
+        private static readonly string KeysRoot = FindKeysRoot(AppContext.BaseDirectory);
+
         public abstract HashSet<string> GetKeys(Game? gameFilter = null, CancellationToken cancellationToken = default);
+
+        internal static string FindKeysRoot(string startDirectory)
+        {
+            if (Directory.Exists(Path.Combine(startDirectory, "Keys")))
+            {
+                return startDirectory;
+            }
+
+            for (var directory = new DirectoryInfo(startDirectory).Parent; directory != null; directory = directory.Parent)
+            {
+                var projectDirectory = Path.Combine(directory.FullName, RootNamespace);
+                if (Directory.Exists(Path.Combine(projectDirectory, "Keys")))
+                {
+                    return projectDirectory;
+                }
+            }
+
+            return startDirectory;
+        }
 
         internal static string GetDirectory(Type builderClass)
         {
-            var directory = builderClass.Namespace.Replace($"{Assembly.GetExecutingAssembly().EntryPoint.DeclaringType.Namespace}.", string.Empty).Replace('.', '\\');
+            var directory = builderClass.Namespace[(RootNamespace.Length + 1)..].Replace('.', Path.DirectorySeparatorChar);
 
-            if (!typeof(Builder).Namespace.StartsWith(Assembly.GetExecutingAssembly().GetName().Name))
-            {
-                var assemblyDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? "";
-                var solutionDir = Path.GetFullPath(Path.Combine(assemblyDir, @"..\..\..\..\"));
-                return solutionDir + directory;
-            }
-
-            return Path.Combine(AppContext.BaseDirectory, directory);
+            return Path.Combine(KeysRoot, directory);
         }
 
         internal static string[] GetDirectoryFiles(string directory)

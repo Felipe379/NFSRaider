@@ -3,14 +3,13 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.3.32825.248
 MinimumVisualStudioVersion = 10.0.40219.1
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "NFSRaider.UI", "NFSRaider.UI\NFSRaider.UI.csproj", "{43297D66-F9B8-443D-916E-E1CB4E8145E9}"
+EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "NFSRaider", "NFSRaider\NFSRaider.csproj", "{CAADB47E-EC33-4B7C-9E3E-517B3583B927}"
-	ProjectSection(ProjectDependencies) = postProject
-		{F745E228-F3F2-4A9D-B762-EAF04A4AA68F} = {F745E228-F3F2-4A9D-B762-EAF04A4AA68F}
-	EndProjectSection
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "PreBuildTask", "PreBuildTask\PreBuildTask.csproj", "{F745E228-F3F2-4A9D-B762-EAF04A4AA68F}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NFSRaiderTests", "NFSRaiderTests\NFSRaiderTests.csproj", "{CCC4A037-5020-490C-816E-A002370B82D6}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NFSRaider.Tests", "NFSRaider.Tests\NFSRaider.Tests.csproj", "{CCC4A037-5020-490C-816E-A002370B82D6}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NFSRaider.Cli", "NFSRaider.Cli\NFSRaider.Cli.csproj", "{719DCB7F-E903-484C-893A-CB33F4B2C8F0}"
 EndProject
@@ -24,6 +23,18 @@ Global
 		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{43297D66-F9B8-443D-916E-E1CB4E8145E9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{43297D66-F9B8-443D-916E-E1CB4E8145E9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{43297D66-F9B8-443D-916E-E1CB4E8145E9}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{43297D66-F9B8-443D-916E-E1CB4E8145E9}.Debug|x64.Build.0 = Debug|Any CPU
+		{43297D66-F9B8-443D-916E-E1CB4E8145E9}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{43297D66-F9B8-443D-916E-E1CB4E8145E9}.Debug|x86.Build.0 = Debug|Any CPU
+		{43297D66-F9B8-443D-916E-E1CB4E8145E9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{43297D66-F9B8-443D-916E-E1CB4E8145E9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{43297D66-F9B8-443D-916E-E1CB4E8145E9}.Release|x64.ActiveCfg = Release|Any CPU
+		{43297D66-F9B8-443D-916E-E1CB4E8145E9}.Release|x64.Build.0 = Release|Any CPU
+		{43297D66-F9B8-443D-916E-E1CB4E8145E9}.Release|x86.ActiveCfg = Release|Any CPU
+		{43297D66-F9B8-443D-916E-E1CB4E8145E9}.Release|x86.Build.0 = Release|Any CPU
 		{CAADB47E-EC33-4B7C-9E3E-517B3583B927}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{CAADB47E-EC33-4B7C-9E3E-517B3583B927}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{CAADB47E-EC33-4B7C-9E3E-517B3583B927}.Debug|x64.ActiveCfg = Debug|Any CPU

@@ -1,5 +1,4 @@
-﻿using NFSRaider;
-using NFSRaider.Enums;
+﻿using NFSRaider.Enums;
 using NFSRaider.Hash;
 using NFSRaider.Raider;
 using System;
@@ -8,7 +7,7 @@ using System.IO;
 using System.Linq;
 using Xunit;
 
-namespace NFSRaiderTests
+namespace NFSRaider.Tests
 {
     public class FileHashTests
     {

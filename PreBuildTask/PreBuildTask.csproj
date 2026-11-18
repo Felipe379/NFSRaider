@@ -7,16 +7,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Folder Include="Enums\" />
-    <Compile Include="..\NFSRaider\Enums\Game.cs" Link="Enums\Game.cs" />
-    <Compile Include="..\NFSRaider\Enums\FileLayoutFieldType.cs" Link="Enums\FileLayoutFieldType.cs" />
-    <Folder Include="Helpers\" />
-    <Compile Include="..\NFSRaider\Helpers\FileRead.cs" Link="Helpers\FileRead.cs" />
-    <Folder Include="Raider\Model\" />
-    <Compile Include="..\NFSRaider\Raider\Model\FileLayoutField.cs" Link="Raider\Model\FileLayoutField.cs" />
-    <Folder Include="Keys\" />
-    <Compile Include="..\NFSRaider\Keys\Builder.cs" Link="Keys\Builder.cs" />
-    <Compile Include="..\NFSRaider\Keys\MainKeys\**\*.cs" Link="Keys\%(RecursiveDir)%(Filename)%(Extension)" />
+    <ProjectReference Include="..\NFSRaider\NFSRaider.csproj" />
   </ItemGroup>
+
+  <Target Name="RunPreBuildTask" AfterTargets="Build">
+    <Exec Command="&quot;$(TargetDir)$(AssemblyName).exe&quot;" />
+  </Target>
 
 </Project>

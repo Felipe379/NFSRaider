@@ -7,7 +7,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Windows.Forms;
 
-namespace NFSRaider
+namespace NFSRaider.UI
 {
     public partial class NFSRaiderForm
     {

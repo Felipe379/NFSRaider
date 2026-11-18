@@ -1,7 +1,7 @@
 ﻿using NFSRaider.Enums;
 using System;
 
-namespace NFSRaider
+namespace NFSRaider.UI
 {
     public partial class NFSRaiderForm
     {

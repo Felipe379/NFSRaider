@@ -1,16 +1,14 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>WinExe</OutputType>
-    <TargetFramework>$(DotNetVersion)-windows</TargetFramework>
-    <UseWindowsForms>true</UseWindowsForms>
-    <ApplicationIcon>Resources\icon.ico</ApplicationIcon>
+    <TargetFramework>$(DotNetVersion)</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-    <Content Include="Keys\**\*.txt">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </Content>
+    <InternalsVisibleTo Include="NFSRaider.Tests" />
   </ItemGroup>
-  <Target Name="PreBuild" BeforeTargets="PreBuildEvent">
-    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\PreBuildTask\bin\$(Configuration)\$(DotNetVersion)\PreBuildTask.exe&quot;" />
+  <Target Name="CopyKeys" AfterTargets="Build">
+    <ItemGroup>
+      <KeysFiles Include="Keys\**\*.txt" />
+    </ItemGroup>
+    <Copy SourceFiles="@(KeysFiles)" DestinationFolder="$(OutDir)Keys\%(RecursiveDir)" SkipUnchangedFiles="true" />
   </Target>
 </Project>
