@@ -61,6 +61,11 @@ namespace NFSRaider.Keys
             return unresolvedKeys.Where(c => c.HashType == _hashFactory.HashType);
         }
 
+        public IEnumerable<RaiderResult> GetUnresolvedTargets(Game? gameFilter = null, CancellationToken cancellationToken = default)
+        {
+            return GetUnresolvedKeys(gameFilter, cancellationToken).Where(c => c.Status == HashStatus.Unresolved);
+        }
+
         public void GetKeyValue(HashSet<ulong> targets, Dictionary<ulong, List<string>> keyValuePairs, Dictionary<ulong, List<RaiderResult>> unresolvedKeyValuePairs,
             Game? gameFilter = null, CancellationToken cancellationToken = default)
         {

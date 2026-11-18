@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\NFSRaider\NFSRaider.csproj" />
+    <ProjectReference Include="..\NFSRaider.Cli\NFSRaider.Cli.csproj" />
   </ItemGroup>
 
   <ItemGroup>

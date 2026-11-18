@@ -11,6 +11,6 @@
     </Content>
   </ItemGroup>
   <Target Name="PreBuild" BeforeTargets="PreBuildEvent">
-    <Exec Command="&quot;$(SolutionDir)\PreBuildTask\bin\$(Configuration)\$(DotNetVersion)\PreBuildTask.exe&quot;" />
+    <Exec Command="&quot;$(MSBuildThisFileDirectory)..\PreBuildTask\bin\$(Configuration)\$(DotNetVersion)\PreBuildTask.exe&quot;" />
   </Target>
 </Project>

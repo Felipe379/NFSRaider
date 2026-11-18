@@ -176,30 +176,9 @@ namespace NFSRaider
 
         private async Task RaidFromFile()
         {
-            var message = string.Empty;
-            var startOffset = 0L;
-            var endOffset = 0L;
-            List<FileLayoutField> layout = null;
-
-            if (string.IsNullOrWhiteSpace(FilePath) || !File.Exists(FilePath))
-                message += $"- File not found.{Environment.NewLine}";
-
-            if (RaiderMode == RaiderMode.Unhasher)
-            {
-                if (!(ChkUseMainKeys.Checked || ChkUseUserKeys.Checked || ChkUseMergedKeys.Checked))
-                    message += $"- You must use at least one of the keys files.{Environment.NewLine}";
-
-                if (!Numeric.TryParseOffset(TxtFileStartOffset.Text, out startOffset))
-                    message += $"- Start offset must be a positive decimal number or a hexadecimal number starting with 0x.{Environment.NewLine}";
-
-                if (!Numeric.TryParseOffset(TxtFileEndOffset.Text, out endOffset))
-                    message += $"- End offset must be a positive decimal number or a hexadecimal number starting with 0x.{Environment.NewLine}";
-
-                layout = GetFileLayout();
-
-                if (layout.Count > 0 && layout.All(f => f.Type == FileLayoutFieldType.Skip))
-                    message += $"- Layout must have at least one Read row.{Environment.NewLine}";
-            }
+            var layout = RaiderMode == RaiderMode.Unhasher ? GetFileLayout() : null;
+            var message = RaidValidation.FromFile(FilePath, RaiderMode, ChkUseMainKeys.Checked || ChkUseUserKeys.Checked || ChkUseMergedKeys.Checked, TxtFileStartOffset.Text, TxtFileEndOffset.Text,
+                layout ?? new List<FileLayoutField>(), out var startOffset, out var endOffset);
 
             if (ShowValidationErrors(message))
                 return;
@@ -240,19 +219,8 @@ namespace NFSRaider
 
         private async Task UnhashFromText()
         {
-            var message = string.Empty;
-
-            if (!(ChkUseMainKeys.Checked || ChkUseUserKeys.Checked || ChkUseMergedKeys.Checked) && !ChkTryToBruteforce.Checked)
-                message += $"- You must either use the keys files or try to bruteforce.{Environment.NewLine}";
-            if (string.IsNullOrWhiteSpace(TxtLoadFromText.Text))
-                message += $"- You must include hashes on the list.{Environment.NewLine}";
-            if (ChkTryToBruteforce.Checked)
-            {
-                if (Convert.ToInt32(NumMinVariations.Text) > Convert.ToInt32(NumMaxVariations.Text))
-                    message += $"- Minimum amount of variations cannot be bigger than the maximum amount of variations.{Environment.NewLine}";
-                if (string.IsNullOrWhiteSpace(TxtPrefixes.Text) && string.IsNullOrWhiteSpace(TxtVariations.Text) && string.IsNullOrWhiteSpace(TxtSuffixes.Text))
-                    message += $"- You must fill at least one of those: Prefixes, Variations or Suffixes.";
-            }
+            var message = RaidValidation.UnhashFromText(ChkUseMainKeys.Checked || ChkUseUserKeys.Checked || ChkUseMergedKeys.Checked, ChkTryToBruteforce.Checked, TxtLoadFromText.Text,
+                ChkTryToBruteforce.Checked ? Convert.ToInt32(NumMinVariations.Text) : 0, ChkTryToBruteforce.Checked ? Convert.ToInt32(NumMaxVariations.Text) : 0, TxtPrefixes.Text, TxtVariations.Text, TxtSuffixes.Text);
 
             if (ShowValidationErrors(message))
                 return;
@@ -282,12 +250,7 @@ namespace NFSRaider
 
         private async Task HashFromText()
         {
-            var message = string.Empty;
-
-            if (string.IsNullOrWhiteSpace(TxtLoadFromText.Text))
-                message += $"- You must include hashes on the list.{Environment.NewLine}";
-
-            if (ShowValidationErrors(message))
+            if (ShowValidationErrors(RaidValidation.HashFromText(TxtLoadFromText.Text)))
                 return;
 
             await StartRaid(new Raider.Hash(this, HashFactory, TxtLoadFromText.Text).HashStrings, new TimeElapsed());
@@ -332,7 +295,7 @@ namespace NFSRaider
             }
         }
 
-        private void BruteforceFinished(Task task = null)
+        private void BruteforceFinished(Task task)
         {
             _timer.StopAndDispose();
             UpdateTimeElapsed();
@@ -345,9 +308,9 @@ namespace NFSRaider
 
             ReleaseMemory();
 
-            if (task?.IsFaulted == true)
+            if (task.IsFaulted)
                 ShowException(task.Exception.GetBaseException());
-            else if (task?.IsCanceled == true)
+            else if (task.IsCanceled)
                 MessageBox.Show("Stopped!", "Results", MessageBoxButtons.OK, MessageBoxIcon.Information);
             else
                 MessageBox.Show("Completed!", "Results", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -568,16 +531,12 @@ namespace NFSRaider
 
         private void MenuLoadUnresolvedHashesToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            var defaultValues = HashFactory.IsHash64 ? new List<ulong> { 0x0, 0xFFFFFFFFFFFFFFFF } : new List<ulong> { 0x0, 0xFFFFFFFF };
             var defaultNumericBase = NumericBase.Hexadecimal;
             var defaultEndianness = Endianness.BigEndian;
-            var defaultNumericBaseValues = Numeric.Bases[defaultNumericBase];
-            var leadingZeroes = HashFactory.IsHash64 ? defaultNumericBaseValues.L64 : defaultNumericBaseValues.L32;
 
             var buildKeys = new BuildKeys(HashFactory, CaseFactory, ChkUseMainKeys.Checked, ChkUseUserKeys.Checked, ChkUseMergedKeys.Checked, NumProcessorsCount.Value, ActiveKeysCache);
-            var unresolvedKeys = buildKeys.GetUnresolvedKeys()
-                .Where(k => k.Status == HashStatus.Unresolved && !defaultValues.Contains(k.Hash))
-                .Select(k => defaultNumericBase.GetEnumMemberValue() + k.Hash.ToBaseString(defaultNumericBaseValues.Base).PadLeft(leadingZeroes, '0'))
+            var unresolvedKeys = buildKeys.GetUnresolvedTargets()
+                .Select(k => ResultsFile.HashText(k.Hash, HashFactory.IsHash64, defaultNumericBase))
                 .Distinct();
 
             TxtLoadFromText.Text = string.Join(Environment.NewLine, unresolvedKeys);

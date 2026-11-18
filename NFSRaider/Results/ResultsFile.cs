@@ -23,6 +23,24 @@ namespace NFSRaider.Results
             return HeaderMark + string.Join(Separator, columns.Select(c => c.GetDisplayName())) + HeaderMark;
         }
 
+        public static string HashText(ulong hash, bool isHash64, NumericBase numericBase)
+        {
+            var numericBaseValues = Numeric.Bases[numericBase];
+            return numericBase.GetEnumMemberValue() + hash.ToBaseString(numericBaseValues.Base).PadLeft(isHash64 ? numericBaseValues.L64 : numericBaseValues.L32, '0');
+        }
+
+        public static string Line(RaiderResult result, IReadOnlyList<ResultsColumn> columns, string hashText)
+        {
+            return string.Join(Separator, columns.Select(c => c switch
+            {
+                ResultsColumn.Hash => hashText,
+                ResultsColumn.Type => result.HashType.GetDisplayNames(),
+                ResultsColumn.Status => result.Status.GetDisplayName(),
+                ResultsColumn.Info => result.Info,
+                _ => result.Value,
+            }));
+        }
+
         public static List<RaiderResult> Read(IEnumerable<string> lines, NumericBase defaultBase, bool reverseHashes, ResultsFileSummary summary)
         {
             var results = new List<RaiderResult>();

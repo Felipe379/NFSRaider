@@ -239,13 +239,15 @@ namespace NFSRaider.Results
 
         public IEnumerable<string> EnumerateLines(IEnumerable<int> rows, IReadOnlyList<ResultsColumn> columns)
         {
+            var withHash = columns.Contains(ResultsColumn.Hash);
+
             foreach (var row in rows.OrderBy(c => c))
             {
                 var current = Rows[row];
-                var group = current.Group;
+                var hashText = withHash ? HashText(current.Group) : null;
 
                 foreach (var item in RowItems(current))
-                    yield return string.Join(ResultsFile.Separator, columns.Select(c => LineField(group, item, c)));
+                    yield return ResultsFile.Line(item, columns, hashText);
             }
         }
 
@@ -318,18 +320,6 @@ namespace NFSRaider.Results
                 return group.Items;
 
             return group.Header == null ? Array.Empty<RaiderResult>() : new[] { group.Header.Value };
-        }
-
-        private string LineField(ResultsGroup group, RaiderResult item, ResultsColumn column)
-        {
-            return column switch
-            {
-                ResultsColumn.Hash => HashText(group),
-                ResultsColumn.Type => item.HashType.GetDisplayNames(),
-                ResultsColumn.Status => item.Status.GetDisplayName(),
-                ResultsColumn.Info => item.Info,
-                _ => item.Value,
-            };
         }
 
         private void Reset(ResultsListOptions options)
@@ -806,8 +796,7 @@ namespace NFSRaider.Results
             if (group.HashText != null)
                 return group.HashText;
 
-            var numericBase = Numeric.Bases[_options.NumericBase];
-            return _options.NumericBase.GetEnumMemberValue() + group.Hash.ToBaseString(numericBase.Base).PadLeft(group.IsHash64 ? numericBase.L64 : numericBase.L32, '0');
+            return ResultsFile.HashText(group.Hash, group.IsHash64, _options.NumericBase);
         }
 
         private static string StatusesText(int mask)

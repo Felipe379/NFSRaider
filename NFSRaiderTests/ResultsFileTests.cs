@@ -99,6 +99,22 @@ namespace NFSRaiderTests
             Assert.Equal(new Dictionary<ResultsFileSkip, int> { { ResultsFileSkip.WithoutHeader, 1 }, { expected, 1 } }, summary.Skipped);
         }
 
+        [Theory]
+        [InlineData(0xABUL, false, NumericBase.Hexadecimal, "0x000000AB")]
+        [InlineData(0xABUL, true, NumericBase.Hexadecimal, "0x00000000000000AB")]
+        [InlineData(10UL, false, NumericBase.Decimal, "0d0000000010")]
+        public void ShouldFormatHashText(ulong hash, bool isHash64, NumericBase numericBase, string expected)
+        {
+            Assert.Equal(expected, ResultsFile.HashText(hash, isHash64, numericBase));
+        }
+
+        [Fact]
+        public void ShouldFormatLineInTheGivenColumnOrder()
+        {
+            var result = new RaiderResult { Hash = 1, HashType = HashType.VltBin, Status = HashStatus.Known, Info = "i", Value = "a b" };
+
+            Assert.Equal("a b :: VLT(BIN) :: i :: 0x00000001", ResultsFile.Line(result, new[] { ResultsColumn.String, ResultsColumn.Type, ResultsColumn.Info, ResultsColumn.Hash }, "0x00000001"));
+        }
 
         private static RaiderResult Result(ulong hash, string value, HashStatus status, HashType hashType, string knownStart = null, string info = null)
         {

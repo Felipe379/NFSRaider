@@ -162,6 +162,19 @@ namespace NFSRaiderTests
             Assert.Empty(summary.Skipped);
         }
 
+        [Fact]
+        public void ShouldReturnOnlyUnresolvedTargets()
+        {
+            var targets = new BuildKeys(HashFactory.GetHashType(HashType.Vlt), CaseFactory.GetCaseType(CaseOptions.None), false, false, false, 1).GetUnresolvedTargets().ToList();
+
+            Assert.NotEmpty(targets);
+            Assert.All(targets, c =>
+            {
+                Assert.Equal(HashStatus.Unresolved, c.Status);
+                Assert.Equal(HashType.Vlt, c.HashType);
+            });
+        }
+
         private static RaiderResult Unresolved(ulong hash, string value, string knownStart, string info = null, HashType hashType = HashType.Bin)
         {
             return new RaiderResult { Hash = hash, Value = value, KnownStart = knownStart, Info = info, Status = HashStatus.Unresolved, HashType = hashType };

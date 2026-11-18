@@ -1,0 +1,416 @@
+﻿using NFSRaider.Enums;
+using NFSRaider.Helpers;
+using NFSRaider.Raider.Model;
+using System;
+using System.Collections.Generic;
+using System.CommandLine;
+using System.CommandLine.Invocation;
+using System.CommandLine.Parsing;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace NFSRaider.Cli
+{
+    public static class CliCommandLine
+    {
+        public static ParserConfiguration Parser { get; } = new ParserConfiguration { ResponseFileTokenReplacer = null };
+
+        public static Task<int> InvokeAsync(ParseResult parseResult, InvocationConfiguration configuration, CancellationToken cancellationToken)
+        {
+            HideHelpOnParseError(parseResult, configuration);
+
+            return parseResult.InvokeAsync(configuration, cancellationToken);
+        }
+
+        private static void HideHelpOnParseError(ParseResult parseResult, InvocationConfiguration configuration)
+        {
+            if (parseResult.Action is ParseErrorAction parseErrorAction)
+            {
+                parseErrorAction.ShowHelp = false;
+
+                if (parseResult.CommandResult.Command is RootCommand)
+                    configuration.Error.WriteLine($"Valid commands: {string.Join(", ", parseResult.CommandResult.Command.Subcommands.Select(c => c.Name))}. Use --help for details.");
+            }
+        }
+
+        public static RootCommand Create(Func<CliOptions, CancellationToken, int> execute)
+        {
+            var typeList = TypeOption("Hash types, separated by comma, or 'all'", ParseTypeList);
+            var typeSingle = TypeOption("Hash type", ParseSingleType);
+            var game = new Option<Game?>("--game")
+            {
+                Description = $"Only use the keys files of these games, separated by comma. Valid: {EnumNames<Game>()}. Without Shared, the common keys are left out (e.g. --game Carbon,Shared). Default: all files.",
+                DefaultValueFactory = _ => null,
+                CustomParser = r => ParseGames(r)
+            };
+            var output = new Option<string>("--output")
+            {
+                Description = "File to write the output to. Default: stdout.",
+                DefaultValueFactory = _ => null
+            };
+            var threads = new Option<int>("--threads")
+            {
+                Description = $"Number of threads, from 1 to {Environment.ProcessorCount}. Default: half of the cores.",
+                DefaultValueFactory = _ => Math.Max(1, Environment.ProcessorCount / 2)
+            };
+            threads.Validators.Add(r => ValidateRange(r, "--threads", 1, Environment.ProcessorCount));
+            var mainKeys = BoolOption("--main-keys", "Use the main keys.", true);
+            var userKeys = BoolOption("--user-keys", "Use the user keys.", true);
+            var caseOption = new Option<CaseOptions>("--case")
+            {
+                Description = $"Force the case of the keys. Valid: {EnumNames<CaseOptions>()}. Default: None.",
+                DefaultValueFactory = _ => CaseOptions.None,
+                CustomParser = r => ParseEnum<CaseOptions>(r, "--case")
+            };
+            var endianness = new Option<Endianness>("--endianness")
+            {
+                Description = $"Endianness of the hashes. Valid: {EnumNames<Endianness>()}. Default: BigEndian.",
+                DefaultValueFactory = _ => Endianness.BigEndian,
+                CustomParser = r => ParseEnum<Endianness>(r, "--endianness")
+            };
+            var hashes = new Option<string>("--hashes")
+            {
+                Description = "Hashes to unhash, one per line or separated by space (quote the list). Required, or --hashes-file."
+            };
+            var hashesFile = FileOption("--hashes-file", "--hashes");
+            var bruteforce = BoolOption("--bruteforce", "Try to bruteforce combinations of the variations.", false);
+            var prefixes = TextOption("--prefixes", "Prefixes, separated by comma or one per line.");
+            var prefixesFile = FileOption("--prefixes-file", "--prefixes");
+            var suffixes = TextOption("--suffixes", "Suffixes, separated by comma or one per line.");
+            var suffixesFile = FileOption("--suffixes-file", "--suffixes");
+            var variations = TextOption("--variations", "Variations, separated by comma or one per line.");
+            var variationsFile = FileOption("--variations-file", "--variations");
+            var wordsBetween = TextOption("--words-between", "Words between the variations, separated by comma.");
+            var wordsBetweenFile = FileOption("--words-between-file", "--words-between");
+            var textPairs = new[] { (hashes, hashesFile), (prefixes, prefixesFile), (suffixes, suffixesFile), (variations, variationsFile), (wordsBetween, wordsBetweenFile) };
+            var min = RangeOption("--min", "Minimum amount of variations, from 1 to 100. Default: 1.", 1);
+            var max = RangeOption("--max", "Maximum amount of variations, from 1 to 100. Default: 6.", 6);
+            var repetition = BoolOption("--repetition", "Allow repeating variations.", true);
+            var simd = BoolOption("--simd", "Use SIMD on the bruteforce.", false);
+            var strings = new Option<string[]>("--strings")
+            {
+                Description = "Strings to hash, separated by space (quote the ones with spaces). To hash the lines of a file, use hash-file.",
+                Required = true,
+                AllowMultipleArgumentsPerToken = true
+            };
+            var file = new Option<string>("--file")
+            {
+                Description = "Path of the file to read.",
+                Required = true
+            };
+            var start = new Option<string>("--start")
+            {
+                Description = "Offset where the reading starts, decimal or hexadecimal (0x). Default: 0.",
+                DefaultValueFactory = _ => "0"
+            };
+            var end = new Option<string>("--end")
+            {
+                Description = "Offset where the reading ends, decimal or hexadecimal (0x). Default: 0 (end of the file).",
+                DefaultValueFactory = _ => "0"
+            };
+            var layout = new Option<List<FileLayoutField>>("--layout")
+            {
+                Description = "Layout of each record, items separated by comma: 'read' reads a hash, 'skip:<size>' skips that many bytes (decimal or 0x). Example: read,skip:4,read. Default: read.",
+                Arity = ArgumentArity.ExactlyOne,
+                DefaultValueFactory = _ => new List<FileLayoutField> { new FileLayoutField { Type = FileLayoutFieldType.Read } },
+                CustomParser = r => ParseLayout(r)
+            };
+
+            var commands = new (CliCommand Command, string Description, Option[] Options)[]
+            {
+                (CliCommand.Unhash, "Finds the strings of hashes using the keys and/or bruteforce. Example: unhash --hashes \"0x1A2B3C4D 0x5E6F7A8B\" --type Vlt --game Carbon,Shared. With keys and --bruteforce, a hash can appear as Unknown (keys search) and later as Known (bruteforce): the last line of each hash wins.",
+                    new Option[] { typeSingle, game, output, threads, mainKeys, userKeys, caseOption, endianness, hashes, hashesFile, bruteforce, prefixes, prefixesFile, suffixes, suffixesFile, variations, variationsFile, wordsBetween, wordsBetweenFile, min, max, repetition, simd }),
+                (CliCommand.UnhashFile, "Finds the strings of the hashes read from a file. Example: unhash-file --file data.bin --layout read,skip:4 --start 0x10",
+                    new Option[] { typeSingle, game, output, threads, mainKeys, userKeys, caseOption, endianness, file, start, end, layout }),
+                (CliCommand.Hash, "Hashes strings. Example: hash --strings abc \"d e f\" --type Bin,Vlt",
+                    new Option[] { typeList, output, strings }),
+                (CliCommand.HashFile, "Hashes the lines of a file. Example: hash-file --file strings.txt --type all",
+                    new Option[] { typeList, output, threads, file }),
+                (CliCommand.Unresolved, "Lists the hashes of the keys files that are still unresolved. Example: unresolved --type Vlt --game Carbon,Shared",
+                    new Option[] { typeSingle, game, output }),
+                (CliCommand.ExportKeys, "Writes all the known keys, one per line. The output is large, use --output to write it to a file. Example: export-keys --output keys.txt --game Carbon,Shared",
+                    new Option[] { game, output, threads, mainKeys, userKeys })
+            };
+
+            var root = new RootCommand("NFSRaider command line. Exit codes: 0 success (even if nothing was found), 1 invalid arguments or validation, 2 error during the execution, 130 interrupted with Ctrl+C.");
+
+            foreach (var (commandName, description, commandOptions) in commands)
+            {
+                var command = new Command(commandName.GetDisplayName(), description);
+
+                foreach (var option in commandOptions)
+                    command.Add(option);
+
+                if (commandOptions.Contains(hashes))
+                    command.Validators.Add(r => ValidateTextPairs(r, textPairs, hashes));
+
+                var current = commandName;
+
+                command.SetAction((parseResult, cancellationToken) =>
+                {
+                    var stringsValue = Value(parseResult, strings);
+
+                    return Task.Run(() => execute(new CliOptions
+                    {
+                        Command = current,
+                        HashTypes = Value(parseResult, typeList) | Value(parseResult, typeSingle),
+                        GameFilter = Value(parseResult, game),
+                        Output = Value(parseResult, output),
+                        Threads = Value(parseResult, threads),
+                        MainKeys = Value(parseResult, mainKeys),
+                        UserKeys = Value(parseResult, userKeys),
+                        Case = Value(parseResult, caseOption),
+                        Endianness = Value(parseResult, endianness),
+                        Hashes = Value(parseResult, hashesFile) ?? Value(parseResult, hashes),
+                        Bruteforce = Value(parseResult, bruteforce),
+                        Prefixes = Value(parseResult, prefixesFile) ?? Value(parseResult, prefixes),
+                        Suffixes = Value(parseResult, suffixesFile) ?? Value(parseResult, suffixes),
+                        Variations = Value(parseResult, variationsFile) ?? Value(parseResult, variations),
+                        WordsBetween = Value(parseResult, wordsBetweenFile) ?? Value(parseResult, wordsBetween),
+                        Min = Value(parseResult, min),
+                        Max = Value(parseResult, max),
+                        Repetition = Value(parseResult, repetition),
+                        Simd = Value(parseResult, simd),
+                        Strings = stringsValue == null ? null : string.Join("\n", stringsValue),
+                        File = Value(parseResult, file),
+                        Start = Value(parseResult, start),
+                        End = Value(parseResult, end),
+                        Layout = Value(parseResult, layout)
+                    }, cancellationToken));
+                });
+
+                root.Add(command);
+            }
+
+            return root;
+        }
+
+        private static T Value<T>(ParseResult parseResult, Option<T> option)
+        {
+            return parseResult.CommandResult.Command.Options.Contains(option) ? parseResult.GetValue(option) : default;
+        }
+
+        private static Option<HashType> TypeOption(string description, Func<ArgumentResult, HashType> parser)
+        {
+            return new Option<HashType>("--type")
+            {
+                Description = $"{description}. Valid: {EnumNames<HashType>()}. Default: Bin.",
+                DefaultValueFactory = _ => HashType.Bin,
+                CustomParser = parser
+            };
+        }
+
+        private static Option<bool> BoolOption(string name, string description, bool defaultValue)
+        {
+            return new Option<bool>(name)
+            {
+                Description = $"{description} Default: {defaultValue.ToString().ToLowerInvariant()}.",
+                DefaultValueFactory = _ => defaultValue
+            };
+        }
+
+        private static Option<string> TextOption(string name, string description)
+        {
+            return new Option<string>(name)
+            {
+                Description = $"{description} Or {name}-file.",
+                DefaultValueFactory = _ => string.Empty
+            };
+        }
+
+        private static Option<string> FileOption(string name, string textName)
+        {
+            return new Option<string>(name)
+            {
+                Description = $"Text file with the content of {textName}, in the same format. Cannot be used together with {textName}.",
+                CustomParser = r => ReadFile(r, name, r.Tokens[0].Value)
+            };
+        }
+
+        private static void ValidateTextPairs(CommandResult result, (Option<string> Text, Option<string> File)[] pairs, Option<string> required)
+        {
+            foreach (var (text, file) in pairs)
+            {
+                var hasText = IsGiven(result, text);
+                var hasFile = IsGiven(result, file);
+
+                if (hasText && hasFile)
+                    result.AddError($"Use {text.Name} or {file.Name}, not both");
+                else if (text == required && !hasText && !hasFile)
+                    result.AddError($"Option {text.Name} or {file.Name} is required");
+            }
+        }
+
+        private static bool IsGiven(CommandResult result, Option option)
+        {
+            return result.GetResult(option) is OptionResult { Implicit: false };
+        }
+
+        private static Option<int> RangeOption(string name, string description, int defaultValue)
+        {
+            var option = new Option<int>(name)
+            {
+                Description = description,
+                DefaultValueFactory = _ => defaultValue
+            };
+            option.Validators.Add(r => ValidateRange(r, name, 1, 100));
+            return option;
+        }
+
+        private static void ValidateRange(OptionResult result, string name, int minimum, int maximum)
+        {
+            if (result.Tokens.Count == 0)
+                return;
+
+            if (!int.TryParse(result.Tokens[0].Value, out var value) || value < minimum || value > maximum)
+                result.AddError($"{name} must be a number between {minimum} and {maximum}");
+        }
+
+        private static string EnumNames<T>() where T : struct, Enum
+        {
+            return string.Join(", ", Enum.GetNames<T>());
+        }
+
+        private static bool TryParseEnum<T>(ArgumentResult result, string name, string text, out T value) where T : struct, Enum
+        {
+            var match = Enum.GetNames<T>().FirstOrDefault(c => c.Equals(text, StringComparison.OrdinalIgnoreCase));
+
+            if (match == null)
+            {
+                result.AddError($"Invalid {name} '{text}'. Valid: {EnumNames<T>()}");
+                value = default;
+                return false;
+            }
+
+            value = Enum.Parse<T>(match);
+            return true;
+        }
+
+        private static T ParseEnum<T>(ArgumentResult result, string name) where T : struct, Enum
+        {
+            TryParseEnum<T>(result, name, result.Tokens[0].Value, out var value);
+            return value;
+        }
+
+        private static T ParseFlags<T>(ArgumentResult result, string name) where T : struct, Enum
+        {
+            var combined = 0L;
+            var items = result.Tokens[0].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+            if (items.Length == 0)
+            {
+                result.AddError($"Invalid {name} '{result.Tokens[0].Value}'. Valid: {EnumNames<T>()}");
+                return default;
+            }
+
+            foreach (var item in items)
+            {
+                if (!TryParseEnum<T>(result, name, item, out var value))
+                    return default;
+
+                combined |= Convert.ToInt64(value);
+            }
+
+            return (T)Enum.ToObject(typeof(T), combined);
+        }
+
+        private static Game? ParseGames(ArgumentResult result)
+        {
+            var value = ParseFlags<Game>(result, "--game");
+            return value == 0 ? null : value;
+        }
+
+        private static HashType ParseTypeList(ArgumentResult result)
+        {
+            if (result.Tokens[0].Value.Trim().Equals("all", StringComparison.OrdinalIgnoreCase))
+                return Enum.GetValues<HashType>().Aggregate((a, b) => a | b);
+
+            return ParseFlags<HashType>(result, "--type");
+        }
+
+        private static HashType ParseSingleType(ArgumentResult result)
+        {
+            var text = result.Tokens[0].Value;
+
+            if (text.Contains(',') || text.Trim().Equals("all", StringComparison.OrdinalIgnoreCase))
+            {
+                result.AddError($"--type accepts a single value for '{GetCommandName(result)}'");
+                return default;
+            }
+
+            return ParseEnum<HashType>(result, "--type");
+        }
+
+        private static string GetCommandName(SymbolResult result)
+        {
+            while (result != null && result is not CommandResult)
+                result = result.Parent;
+
+            return (result as CommandResult)?.Command.Name;
+        }
+
+        private static string ReadFile(ArgumentResult result, string name, string path)
+        {
+            if (!File.Exists(path))
+            {
+                result.AddError($"File not found for {name}: {path}");
+                return default;
+            }
+
+            try
+            {
+                return File.ReadAllText(path).TrimEnd('\r', '\n');
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                result.AddError($"Cannot read {name} file {path}: {ex.Message}");
+                return default;
+            }
+        }
+
+        private static List<FileLayoutField> ParseLayout(ArgumentResult result)
+        {
+            var fields = new List<FileLayoutField>();
+            var items = result.Tokens[0].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+
+            if (items.Length == 0)
+            {
+                result.AddError($"Invalid --layout item '{result.Tokens[0].Value}'. Use read or skip:<size> (size greater than zero, decimal or 0x)");
+                return default;
+            }
+
+            foreach (var item in items)
+            {
+                var field = ParseLayoutItem(item);
+
+                if (field == null)
+                {
+                    result.AddError($"Invalid --layout item '{item}'. Use read or skip:<size> (size greater than zero, decimal or 0x)");
+                    return default;
+                }
+
+                fields.Add(field);
+            }
+
+            return fields;
+        }
+
+        private static FileLayoutField ParseLayoutItem(string item)
+        {
+            var parts = item.Split(':', 2);
+            var name = parts[0].Trim();
+            var type = Enum.GetValues<FileLayoutFieldType>().Cast<FileLayoutFieldType?>().FirstOrDefault(c =>
+                name.Equals(c.ToString(), StringComparison.OrdinalIgnoreCase) || name.Equals(c.Value.GetDisplayName(), StringComparison.OrdinalIgnoreCase));
+
+            if (type == FileLayoutFieldType.Read && parts.Length == 1)
+                return new FileLayoutField { Type = FileLayoutFieldType.Read };
+
+            if (type == FileLayoutFieldType.Skip && parts.Length == 2 && Numeric.TryParseOffset(parts[1], out var size) && size > 0)
+                return new FileLayoutField { Type = FileLayoutFieldType.Skip, Size = size };
+
+            return null;
+        }
+    }
+}
