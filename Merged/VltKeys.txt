@@ -41951,6 +41951,7 @@ LOGO_TYPE_04
 LOGO_VINES
 LOGO_VIPER
 LOGO_WMD
+LogoGradient
 logoselection_intro
 logoselection_outro
 LOGPILE
@@ -42991,6 +42992,7 @@ main_1
 MAIN_AEMS.csi
 main_car_select
 main_carlot
+MainGradient
 Mainguy_Causeway
 mainmenu
 mainmenu_1
@@ -105289,6 +105291,7 @@ wrongway
 WrongWay
 wrongway_confirmed
 wrongway_trigger
+WrongWayPenalty
 WRT_R8_ULTRA_COVER
 WRT_R8_ULTRA_DRIVERS
 WRT_R8_ULTRA_DRIVERS_R

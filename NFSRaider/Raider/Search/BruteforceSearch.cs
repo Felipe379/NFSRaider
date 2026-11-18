@@ -78,10 +78,10 @@ namespace NFSRaider.Raider.Search
 
         public void UseInnerTargets(HashSet<ulong> innerTargets)
         {
-            if (!(HashFactory is VltBin || HashFactory is VltVlt))
+            if (!(HashFactory is VltHex vltHex))
                 throw new InvalidOperationException($"Inner targets are only supported for {HashType.VltBin.GetDisplayName()} and {HashType.VltVlt.GetDisplayName()}.");
 
-            UseTargets(HashFactory is VltBin ? new Bin() : new Vlt(), innerTargets);
+            UseTargets(vltHex.Inner, innerTargets);
             Prepared = true;
         }
 
@@ -121,8 +121,8 @@ namespace NFSRaider.Raider.Search
         {
             if (!Prepared)
             {
-                if ((HashFactory is VltBin || HashFactory is VltVlt) && TotalCandidates >= InnerTargetsThreshold)
-                    UseTargets(HashFactory is VltBin ? new Bin() : new Vlt(), FindInnerTargets(Hashes, 0, 1L << 32, processorCount, cancellationToken));
+                if (HashFactory is VltHex vltHex && TotalCandidates >= InnerTargetsThreshold)
+                    UseTargets(vltHex.Inner, FindInnerTargets(Hashes, 0, 1L << 32, processorCount, cancellationToken));
 
                 Prepared = true;
             }

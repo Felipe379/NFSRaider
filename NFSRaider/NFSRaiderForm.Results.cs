@@ -322,11 +322,36 @@ namespace NFSRaider
 
                 menu.Items.Add("Save all", null, (_, __) => SaveResults(null));
                 menu.Items.Add(new ToolStripSeparator());
+
+                if (GroupByHashes)
+                {
+                    if (rows.Any(c => ResultsList.Rows[c].Group.IsExpandable))
+                    {
+                        menu.Items.Add("Expand selected groups", null, (_, __) => SetSelectedExpanded(true));
+                        menu.Items.Add("Collapse selected groups", null, (_, __) => SetSelectedExpanded(false));
+                    }
+
+                    menu.Items.Add("Expand all groups", null, (_, __) => SetAllExpanded(true));
+                    menu.Items.Add("Collapse all groups", null, (_, __) => SetAllExpanded(false));
+                    menu.Items.Add(new ToolStripSeparator());
+                }
             }
 
             var listOptionsItem = new ToolStripMenuItem("List options");
             AddListOptionItems(listOptionsItem.DropDownItems);
             menu.Items.Add(listOptionsItem);
+        }
+
+        private void SetSelectedExpanded(bool expand)
+        {
+            if (ResultsList.SetExpanded(GetSelectedRows(), expand, out var headerRow))
+                RefreshListRows(headerRow, true);
+        }
+
+        private void SetAllExpanded(bool expand)
+        {
+            if (ResultsList.SetAllExpanded(expand))
+                RefreshListRows(-1, false);
         }
 
         private void AddListOptionItems(ToolStripItemCollection items)

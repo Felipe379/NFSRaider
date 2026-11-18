@@ -35,6 +35,8 @@
             TxtLoadFromText = new System.Windows.Forms.TextBox();
             GrpLoadOptions = new System.Windows.Forms.GroupBox();
             TabLoadOptions = new System.Windows.Forms.TabControl();
+            TabPageFromText = new System.Windows.Forms.TabPage();
+            CboNumericBase = new System.Windows.Forms.ComboBox();
             TabPageFromFile = new System.Windows.Forms.TabPage();
             ChkFileRemoveDuplicates = new System.Windows.Forms.CheckBox();
             BtnAddFileLayoutField = new System.Windows.Forms.Button();
@@ -49,8 +51,6 @@
             LblEndOffset = new System.Windows.Forms.Label();
             TxtFileStartOffset = new System.Windows.Forms.TextBox();
             TxtFileEndOffset = new System.Windows.Forms.TextBox();
-            TabPageFromText = new System.Windows.Forms.TabPage();
-            CboNumericBase = new System.Windows.Forms.ComboBox();
             GrpHashingOptions = new System.Windows.Forms.GroupBox();
             CboHashTypes = new System.Windows.Forms.ComboBox();
             CboEndianness = new System.Windows.Forms.ComboBox();
@@ -101,20 +101,20 @@
             ChkCaseSensitive = new System.Windows.Forms.CheckBox();
             MenuStripNFSRaider = new System.Windows.Forms.MenuStrip();
             MenuFileToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            CreateMergedKeysFileToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            MenuLoadResultsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            FileToolStripSeparator1 = new System.Windows.Forms.ToolStripSeparator();
-            FileToolStripSeparator2 = new System.Windows.Forms.ToolStripSeparator();
             MenuImportConfigurationToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             MenuExportConfigurationToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            FileToolStripSeparator1 = new System.Windows.Forms.ToolStripSeparator();
+            MenuLoadResultsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             MenuLoadUnresolvedHashesToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+            FileToolStripSeparator2 = new System.Windows.Forms.ToolStripSeparator();
+            CreateMergedKeysFileToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             MenuOptionsToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             MenuUseSimdToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
             GrpKeyFilesOptions = new System.Windows.Forms.GroupBox();
             GrpLoadOptions.SuspendLayout();
             TabLoadOptions.SuspendLayout();
-            TabPageFromFile.SuspendLayout();
             TabPageFromText.SuspendLayout();
+            TabPageFromFile.SuspendLayout();
             GrpHashingOptions.SuspendLayout();
             GrpStatistics.SuspendLayout();
             GrpBruteforceOptions.SuspendLayout();
@@ -128,7 +128,6 @@
             // LstUnhashed
             // 
             LstUnhashed.FullRowSelect = true;
-            LstUnhashed.HideSelection = false;
             LstUnhashed.Location = new System.Drawing.Point(14, 89);
             LstUnhashed.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             LstUnhashed.Name = "LstUnhashed";
@@ -190,6 +189,31 @@
             TabLoadOptions.TabIndex = 0;
             TabLoadOptions.SelectedIndexChanged += TabLoadOptions_SelectedIndexChanged;
             // 
+            // TabPageFromText
+            // 
+            TabPageFromText.Controls.Add(CboNumericBase);
+            TabPageFromText.Controls.Add(TxtLoadFromText);
+            TabPageFromText.Location = new System.Drawing.Point(4, 24);
+            TabPageFromText.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            TabPageFromText.Name = "TabPageFromText";
+            TabPageFromText.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            TabPageFromText.Size = new System.Drawing.Size(197, 300);
+            TabPageFromText.TabIndex = 0;
+            TabPageFromText.Text = "Text";
+            TabPageFromText.UseVisualStyleBackColor = true;
+            // 
+            // CboNumericBase
+            // 
+            CboNumericBase.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            CboNumericBase.FormattingEnabled = true;
+            CboNumericBase.Location = new System.Drawing.Point(7, 6);
+            CboNumericBase.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
+            CboNumericBase.Name = "CboNumericBase";
+            CboNumericBase.Size = new System.Drawing.Size(182, 23);
+            CboNumericBase.TabIndex = 0;
+            ToolTipNFSRaider.SetToolTip(CboNumericBase, "Numeric base of the hashes in the text box. Values that aren't valid hashes in this base are ignored");
+            CboNumericBase.SelectedIndexChanged += CboNumericBase_SelectedIndexChanged;
+            // 
             // TabPageFromFile
             // 
             TabPageFromFile.Controls.Add(ChkFileRemoveDuplicates);
@@ -220,7 +244,7 @@
             ChkFileRemoveDuplicates.Location = new System.Drawing.Point(7, 274);
             ChkFileRemoveDuplicates.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             ChkFileRemoveDuplicates.Name = "ChkFileRemoveDuplicates";
-            ChkFileRemoveDuplicates.Size = new System.Drawing.Size(176, 19);
+            ChkFileRemoveDuplicates.Size = new System.Drawing.Size(166, 19);
             ChkFileRemoveDuplicates.TabIndex = 10;
             ChkFileRemoveDuplicates.Text = "Remove duplicated entries";
             ToolTipNFSRaider.SetToolTip(ChkFileRemoveDuplicates, "Keep only the first occurrence of each hash (Unhasher) or string (Hasher)");
@@ -266,13 +290,12 @@
             LstFileLayout.FullRowSelect = true;
             LstFileLayout.GridLines = true;
             LstFileLayout.HeaderStyle = System.Windows.Forms.ColumnHeaderStyle.Nonclickable;
-            LstFileLayout.HideSelection = false;
             LstFileLayout.Location = new System.Drawing.Point(7, 58);
             LstFileLayout.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             LstFileLayout.Name = "LstFileLayout";
             LstFileLayout.Size = new System.Drawing.Size(183, 136);
             LstFileLayout.TabIndex = 2;
-            ToolTipNFSRaider.SetToolTip(LstFileLayout, "Layout of one record, repeated from the start offset to the end offset. Read reads one hash of the selected hash type, Skip ignores the given amount of bytes.\r\nRight click to delete or move the selected rows");
+            ToolTipNFSRaider.SetToolTip(LstFileLayout, resources.GetString("LstFileLayout.ToolTip"));
             LstFileLayout.UseCompatibleStateImageBehavior = false;
             LstFileLayout.View = System.Windows.Forms.View.Details;
             LstFileLayout.ClientSizeChanged += LstFileLayout_ClientSizeChanged;
@@ -345,31 +368,6 @@
             ToolTipNFSRaider.SetToolTip(TxtFileEndOffset, "Decimal number or hexadecimal number starting with 0x.\r\n0 reads until the end of the file");
             TxtFileEndOffset.Leave += TxtFileEndOffset_Leave;
             // 
-            // TabPageFromText
-            // 
-            TabPageFromText.Controls.Add(CboNumericBase);
-            TabPageFromText.Controls.Add(TxtLoadFromText);
-            TabPageFromText.Location = new System.Drawing.Point(4, 24);
-            TabPageFromText.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            TabPageFromText.Name = "TabPageFromText";
-            TabPageFromText.Padding = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            TabPageFromText.Size = new System.Drawing.Size(197, 300);
-            TabPageFromText.TabIndex = 0;
-            TabPageFromText.Text = "Text";
-            TabPageFromText.UseVisualStyleBackColor = true;
-            // 
-            // CboNumericBase
-            // 
-            CboNumericBase.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-            CboNumericBase.FormattingEnabled = true;
-            CboNumericBase.Location = new System.Drawing.Point(7, 6);
-            CboNumericBase.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
-            CboNumericBase.Name = "CboNumericBase";
-            CboNumericBase.Size = new System.Drawing.Size(182, 23);
-            CboNumericBase.TabIndex = 0;
-            ToolTipNFSRaider.SetToolTip(CboNumericBase, "Numeric base of the hashes in the text box. Values that aren't valid hashes in this base are ignored");
-            CboNumericBase.SelectedIndexChanged += CboNumericBase_SelectedIndexChanged;
-            // 
             // GrpHashingOptions
             // 
             GrpHashingOptions.Controls.Add(CboHashTypes);
@@ -404,7 +402,7 @@
             CboEndianness.Name = "CboEndianness";
             CboEndianness.Size = new System.Drawing.Size(172, 23);
             CboEndianness.TabIndex = 0;
-            ToolTipNFSRaider.SetToolTip(CboEndianness, "Byte order of the loaded hashes: big-endian, little-endian or both.\r\nBig-endian: files from PowerPC consoles (Xbox 360, PS3, GameCube, Wii) and hashes typed as their real value.\r\nLittle-endian: files from PC (and PS2, Xbox) and bytes copied from their hex.\r\nNote: some file formats of the PowerPC consoles may still use little-endian");
+            ToolTipNFSRaider.SetToolTip(CboEndianness, resources.GetString("CboEndianness.ToolTip"));
             CboEndianness.SelectedIndexChanged += CboEndianness_SelectedIndexChanged;
             // 
             // TxtPrefixes
@@ -626,7 +624,7 @@
             LblTextCollidingStrings.Location = new System.Drawing.Point(8, 50);
             LblTextCollidingStrings.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblTextCollidingStrings.Name = "LblTextCollidingStrings";
-            LblTextCollidingStrings.Size = new System.Drawing.Size(105, 15);
+            LblTextCollidingStrings.Size = new System.Drawing.Size(96, 15);
             LblTextCollidingStrings.TabIndex = 4;
             LblTextCollidingStrings.Text = "Colliding strings:";
             ToolTipNFSRaider.SetToolTip(LblTextCollidingStrings, "Known strings of hashes that have two or more different known strings of the same type");
@@ -786,11 +784,11 @@
             // 
             // BtnSearchPrevious
             // 
-            BtnSearchPrevious.Location = new System.Drawing.Point(127, 54);
+            BtnSearchPrevious.Location = new System.Drawing.Point(13, 56);
             BtnSearchPrevious.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             BtnSearchPrevious.Name = "BtnSearchPrevious";
             BtnSearchPrevious.Size = new System.Drawing.Size(110, 27);
-            BtnSearchPrevious.TabIndex = 2;
+            BtnSearchPrevious.TabIndex = 1;
             BtnSearchPrevious.Text = "Previous";
             ToolTipNFSRaider.SetToolTip(BtnSearchPrevious, "Select the previous result whose hash, string or info contains the search text");
             BtnSearchPrevious.UseVisualStyleBackColor = true;
@@ -798,11 +796,11 @@
             // 
             // BtnSearchNext
             // 
-            BtnSearchNext.Location = new System.Drawing.Point(243, 54);
+            BtnSearchNext.Location = new System.Drawing.Point(129, 56);
             BtnSearchNext.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             BtnSearchNext.Name = "BtnSearchNext";
             BtnSearchNext.Size = new System.Drawing.Size(111, 27);
-            BtnSearchNext.TabIndex = 3;
+            BtnSearchNext.TabIndex = 2;
             BtnSearchNext.Text = "Next";
             ToolTipNFSRaider.SetToolTip(BtnSearchNext, "Select the next result whose hash, string or info contains the search text");
             BtnSearchNext.UseVisualStyleBackColor = true;
@@ -814,7 +812,7 @@
             LblStatus.Location = new System.Drawing.Point(14, 694);
             LblStatus.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             LblStatus.Name = "LblStatus";
-            LblStatus.Size = new System.Drawing.Size(84, 15);
+            LblStatus.Size = new System.Drawing.Size(0, 15);
             LblStatus.TabIndex = 20;
             // 
             // CboForceHashListCase
@@ -913,11 +911,11 @@
             // 
             // BtnSearchAll
             // 
-            BtnSearchAll.Location = new System.Drawing.Point(360, 54);
+            BtnSearchAll.Location = new System.Drawing.Point(246, 56);
             BtnSearchAll.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             BtnSearchAll.Name = "BtnSearchAll";
             BtnSearchAll.Size = new System.Drawing.Size(110, 27);
-            BtnSearchAll.TabIndex = 4;
+            BtnSearchAll.TabIndex = 3;
             BtnSearchAll.Text = "All";
             ToolTipNFSRaider.SetToolTip(BtnSearchAll, "Select all the results whose hash, string or info contains the search text");
             BtnSearchAll.UseVisualStyleBackColor = true;
@@ -926,11 +924,11 @@
             // ChkCaseSensitive
             // 
             ChkCaseSensitive.AutoSize = true;
-            ChkCaseSensitive.Location = new System.Drawing.Point(14, 59);
+            ChkCaseSensitive.Location = new System.Drawing.Point(364, 61);
             ChkCaseSensitive.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             ChkCaseSensitive.Name = "ChkCaseSensitive";
             ChkCaseSensitive.Size = new System.Drawing.Size(99, 19);
-            ChkCaseSensitive.TabIndex = 1;
+            ChkCaseSensitive.TabIndex = 4;
             ChkCaseSensitive.Text = "Case sensitive";
             ToolTipNFSRaider.SetToolTip(ChkCaseSensitive, "Match the search text with the exact letter case");
             ChkCaseSensitive.UseVisualStyleBackColor = true;
@@ -952,32 +950,6 @@
             MenuFileToolStripMenuItem.Size = new System.Drawing.Size(37, 20);
             MenuFileToolStripMenuItem.Text = "File";
             // 
-            // CreateMergedKeysFileToolStripMenuItem
-            // 
-            CreateMergedKeysFileToolStripMenuItem.Name = "CreateMergedKeysFileToolStripMenuItem";
-            CreateMergedKeysFileToolStripMenuItem.Size = new System.Drawing.Size(200, 22);
-            CreateMergedKeysFileToolStripMenuItem.Text = "Create merged keys file";
-            CreateMergedKeysFileToolStripMenuItem.ToolTipText = "Create a merged Keys.txt file under the \"Keys\" folder";
-            CreateMergedKeysFileToolStripMenuItem.Click += CreateMergedKeysFileToolStripMenuItem_Click;
-            // 
-            // MenuLoadResultsToolStripMenuItem
-            // 
-            MenuLoadResultsToolStripMenuItem.Name = "MenuLoadResultsToolStripMenuItem";
-            MenuLoadResultsToolStripMenuItem.Size = new System.Drawing.Size(200, 22);
-            MenuLoadResultsToolStripMenuItem.Text = "Load results...";
-            MenuLoadResultsToolStripMenuItem.ToolTipText = "Load results saved from the list and add them to it";
-            MenuLoadResultsToolStripMenuItem.Click += MenuLoadResultsToolStripMenuItem_Click;
-            // 
-            // FileToolStripSeparator1
-            // 
-            FileToolStripSeparator1.Name = "FileToolStripSeparator1";
-            FileToolStripSeparator1.Size = new System.Drawing.Size(197, 6);
-            // 
-            // FileToolStripSeparator2
-            // 
-            FileToolStripSeparator2.Name = "FileToolStripSeparator2";
-            FileToolStripSeparator2.Size = new System.Drawing.Size(197, 6);
-            // 
             // MenuImportConfigurationToolStripMenuItem
             // 
             MenuImportConfigurationToolStripMenuItem.Name = "MenuImportConfigurationToolStripMenuItem";
@@ -994,6 +966,19 @@
             MenuExportConfigurationToolStripMenuItem.ToolTipText = "Save the current configuration to a JSON file";
             MenuExportConfigurationToolStripMenuItem.Click += MenuExportConfigurationToolStripMenuItem_Click;
             // 
+            // FileToolStripSeparator1
+            // 
+            FileToolStripSeparator1.Name = "FileToolStripSeparator1";
+            FileToolStripSeparator1.Size = new System.Drawing.Size(197, 6);
+            // 
+            // MenuLoadResultsToolStripMenuItem
+            // 
+            MenuLoadResultsToolStripMenuItem.Name = "MenuLoadResultsToolStripMenuItem";
+            MenuLoadResultsToolStripMenuItem.Size = new System.Drawing.Size(200, 22);
+            MenuLoadResultsToolStripMenuItem.Text = "Load results...";
+            MenuLoadResultsToolStripMenuItem.ToolTipText = "Load results saved from the list and add them to it";
+            MenuLoadResultsToolStripMenuItem.Click += MenuLoadResultsToolStripMenuItem_Click;
+            // 
             // MenuLoadUnresolvedHashesToolStripMenuItem
             // 
             MenuLoadUnresolvedHashesToolStripMenuItem.Name = "MenuLoadUnresolvedHashesToolStripMenuItem";
@@ -1001,22 +986,35 @@
             MenuLoadUnresolvedHashesToolStripMenuItem.Text = "Load unresolved hashes";
             MenuLoadUnresolvedHashesToolStripMenuItem.ToolTipText = "Load the hashes from the unresolved keys files into the text box";
             MenuLoadUnresolvedHashesToolStripMenuItem.Click += MenuLoadUnresolvedHashesToolStripMenuItem_Click;
-            //
+            // 
+            // FileToolStripSeparator2
+            // 
+            FileToolStripSeparator2.Name = "FileToolStripSeparator2";
+            FileToolStripSeparator2.Size = new System.Drawing.Size(197, 6);
+            // 
+            // CreateMergedKeysFileToolStripMenuItem
+            // 
+            CreateMergedKeysFileToolStripMenuItem.Name = "CreateMergedKeysFileToolStripMenuItem";
+            CreateMergedKeysFileToolStripMenuItem.Size = new System.Drawing.Size(200, 22);
+            CreateMergedKeysFileToolStripMenuItem.Text = "Create merged keys file";
+            CreateMergedKeysFileToolStripMenuItem.ToolTipText = "Create a merged Keys.txt file under the \"Keys\" folder";
+            CreateMergedKeysFileToolStripMenuItem.Click += CreateMergedKeysFileToolStripMenuItem_Click;
+            // 
             // MenuOptionsToolStripMenuItem
-            //
+            // 
             MenuOptionsToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { MenuUseSimdToolStripMenuItem });
             MenuOptionsToolStripMenuItem.Name = "MenuOptionsToolStripMenuItem";
             MenuOptionsToolStripMenuItem.Size = new System.Drawing.Size(61, 20);
             MenuOptionsToolStripMenuItem.Text = "Options";
-            //
+            // 
             // MenuUseSimdToolStripMenuItem
-            //
+            // 
             MenuUseSimdToolStripMenuItem.CheckOnClick = true;
             MenuUseSimdToolStripMenuItem.Name = "MenuUseSimdToolStripMenuItem";
-            MenuUseSimdToolStripMenuItem.Size = new System.Drawing.Size(200, 22);
+            MenuUseSimdToolStripMenuItem.Size = new System.Drawing.Size(204, 22);
             MenuUseSimdToolStripMenuItem.Text = "Use SIMD (experimental)";
             MenuUseSimdToolStripMenuItem.ToolTipText = "Bruteforce VLT and VLT64 hashes in parallel lanes using AVX2 instructions (ignored if the CPU doesn't support AVX2)";
-            //
+            // 
             // GrpKeyFilesOptions
             // 
             GrpKeyFilesOptions.Controls.Add(BtnReloadKeyFiles);
@@ -1070,10 +1068,10 @@
             Text = "NFS-Raider";
             GrpLoadOptions.ResumeLayout(false);
             TabLoadOptions.ResumeLayout(false);
-            TabPageFromFile.ResumeLayout(false);
-            TabPageFromFile.PerformLayout();
             TabPageFromText.ResumeLayout(false);
             TabPageFromText.PerformLayout();
+            TabPageFromFile.ResumeLayout(false);
+            TabPageFromFile.PerformLayout();
             GrpHashingOptions.ResumeLayout(false);
             GrpStatistics.ResumeLayout(false);
             GrpStatistics.PerformLayout();

@@ -14399,6 +14399,9 @@ End05
 Tutorial03_Customization
 Tutorial08_ChallengeHub
 DLC_Attract
+WrongWayPenalty
+LogoGradient
+MainGradient
 TANK
 HOVER
 BOAT

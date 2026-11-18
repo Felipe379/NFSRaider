@@ -180,6 +180,45 @@ namespace NFSRaider.Results
             return true;
         }
 
+        public bool SetExpanded(IEnumerable<int> rows, bool expand, out int headerRow)
+        {
+            var groups = rows.Select(c => Rows[c].Group).Where(c => c.IsExpandable).Distinct().ToList();
+            var changed = false;
+
+            foreach (var group in groups)
+                changed |= expand ? _expanded.Add(GroupKey(group)) : _expanded.Remove(GroupKey(group));
+
+            headerRow = -1;
+
+            if (!changed)
+                return false;
+
+            BuildRows();
+            headerRow = Rows.FindIndex(c => c.IsHeader && c.Group == groups[0]);
+            return true;
+        }
+
+        public bool SetAllExpanded(bool expand)
+        {
+            var changed = false;
+
+            if (expand)
+            {
+                foreach (var group in Groups.Where(c => c.IsExpandable && !IsHidden(c)))
+                    changed |= _expanded.Add(GroupKey(group));
+            }
+            else
+            {
+                changed = _expanded.Count > 0;
+                _expanded.Clear();
+            }
+
+            if (changed)
+                BuildRows();
+
+            return changed;
+        }
+
         public int Find(string text, StringComparison comparison, int currentRow, bool forward)
         {
             var entries = GetEntries();
@@ -241,12 +280,19 @@ namespace NFSRaider.Results
         {
             var withHash = columns.Contains(ResultsColumn.Hash);
 
-            foreach (var row in rows.OrderBy(c => c))
+            var sortedRows = rows.OrderBy(c => c).ToList();
+            var selected = new HashSet<int>(sortedRows);
+
+            foreach (var row in sortedRows)
             {
                 var current = Rows[row];
                 var hashText = withHash ? HashText(current.Group) : null;
+                var items = RowItems(current);
 
-                foreach (var item in RowItems(current))
+                if (current.IsHeader && current.Group.IsExpandable && IsExpanded(current.Group) && current.Group.Header == null && !selected.Contains(row + 1))
+                    items = new[] { current.Group.Children[0] };
+
+                foreach (var item in items)
                     yield return ResultsFile.Line(item, columns, hashText);
             }
         }

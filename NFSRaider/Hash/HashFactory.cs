@@ -42,8 +42,8 @@ namespace NFSRaider.Hash
                 HashType.Bin => new Bin(),
                 HashType.Vlt => new Vlt(),
                 HashType.Vlt64 => new Vlt64(),
-                HashType.VltBin => new VltBin(),
-                HashType.VltVlt => new VltVlt(),
+                HashType.VltBin => VltHex.FromBin(),
+                HashType.VltVlt => VltHex.FromVlt(),
                 _ => throw new NotImplementedException(),
             };
         }
