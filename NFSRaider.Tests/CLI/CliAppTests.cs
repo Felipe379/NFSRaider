@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
 
-namespace NFSRaider.Tests
+namespace NFSRaider.Tests.CLI
 {
     public class CliAppTests
     {

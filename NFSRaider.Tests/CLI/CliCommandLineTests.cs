@@ -7,7 +7,7 @@ using System.Linq;
 using System.Threading;
 using Xunit;
 
-namespace NFSRaider.Tests
+namespace NFSRaider.Tests.CLI
 {
     public class CliCommandLineTests
     {
