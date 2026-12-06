@@ -30,5 +30,9 @@ namespace NFSRaider.Cli
         public string Start { get; set; }
         public string End { get; set; }
         public List<FileLayoutField> Layout { get; set; }
+        public int MaxPosition { get; set; }
+        public string Tails { get; set; }
+        public int MinGroup { get; set; }
+        public bool Pairs { get; set; }
     }
 }

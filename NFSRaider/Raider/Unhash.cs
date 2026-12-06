@@ -245,31 +245,7 @@ namespace NFSRaider.Raider
 
         private void SplitHashes()
         {
-            var hashesText = TxtHashes.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(c => Regex.Replace(c, @"[^0-9A-Za-z]", "")).ToArray();
-
-            var reversedHashes = hashesText
-                .Where(h => Helpers.Hashes.IsValidHash(h, HashFactory.IsHash64, NumericBase))
-                .Select(h => Helpers.Hashes.Reverse(h, HashFactory.IsHash64, NumericBase));
-
-            var hashes = hashesText
-                .Where(h => Helpers.Hashes.IsValidHash(h, HashFactory.IsHash64, NumericBase))
-                .Select(h => Helpers.Hashes.Parse(h, NumericBase));
-
-            switch (Endianness)
-            {
-                case Endianness.BigEndian:
-                    break;
-                case Endianness.LittleEndian:
-                    hashes = reversedHashes;
-                    break;
-                case Endianness.Both:
-                    hashes = hashes.Concat(reversedHashes);
-                    break;
-                default:
-                    throw new ArgumentOutOfRangeException(nameof(Endianness), Endianness, null);
-            }
-
-            foreach (var hash in hashes)
+            foreach (var hash in Helpers.Hashes.ParseList(TxtHashes, HashFactory.IsHash64, NumericBase, Endianness))
             {
                 Hashes.Add(hash);
             }

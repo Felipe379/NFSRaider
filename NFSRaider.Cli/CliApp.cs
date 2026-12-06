@@ -5,6 +5,7 @@ using NFSRaider.Helpers;
 using NFSRaider.Keys;
 using NFSRaider.Raider;
 using NFSRaider.Raider.Model;
+using NFSRaider.Raider.Search;
 using System;
 using System.Collections.Generic;
 using System.CommandLine;
@@ -134,6 +135,12 @@ namespace NFSRaider.Cli
                 return;
             }
 
+            if (options.Command == CliCommand.HashDiff)
+            {
+                RunHashDiff(options, output, stderr, cancellationToken);
+                return;
+            }
+
             results.WriteHeader();
 
             switch (options.Command)
@@ -161,6 +168,36 @@ namespace NFSRaider.Cli
         private static BuildKeys CreateBuildKeys(CliOptions options, HashFactory hashFactory, int threads)
         {
             return new BuildKeys(hashFactory, CaseFactory.GetCaseType(options.Case), options.MainKeys, options.UserKeys, false, threads);
+        }
+
+        private static void RunHashDiff(CliOptions options, TextWriter output, TextWriter stderr, CancellationToken cancellationToken)
+        {
+            var buildKeys = CreateBuildKeys(options, HashFactory.GetHashType(HashType.Bin), options.Threads);
+            var unresolvedKeys = buildKeys.GetUnresolvedKeys(options.GameFilter, cancellationToken).ToList();
+            var unresolved = unresolvedKeys.ToLookup(c => (uint)c.Hash);
+            var targets = (options.Hashes != null
+                    ? Hashes.ParseList(Hashes.FirstFieldOfResultLines(options.Hashes), false, 16, Endianness.BigEndian)
+                    : unresolvedKeys.Where(c => c.Status == HashStatus.Unresolved).Select(c => c.Hash))
+                .Select(c => (uint)c)
+                .Distinct()
+                .ToArray();
+            var knownKeys = options.MainKeys || options.UserKeys ? buildKeys.GetKeys(options.GameFilter, cancellationToken) : Enumerable.Empty<string>();
+
+            var result = SiblingSearch.Find(targets, knownKeys, CaseFactory.GetCaseType(options.Case), new SiblingSearchOptions
+            {
+                MaxPosition = options.MaxPosition,
+                Tails = options.Tails.SplitBy(new[] { ',', '\r', '\n' }, '\\').Where(c => c.Length > 0).ToArray(),
+                MinGroup = options.MinGroup,
+                IncludePairs = options.Pairs,
+                Threads = options.Threads,
+                KnownStarts = unresolved
+                    .Where(c => c.Any(r => !string.IsNullOrEmpty(r.KnownStart)))
+                    .ToDictionary(c => c.Key, c => c.First(r => !string.IsNullOrEmpty(r.KnownStart)).KnownStart)
+            }, cancellationToken);
+
+            var infos = unresolved.ToDictionary(c => c.Key, c => string.Join(" | ", c.Select(r => r.Info).Where(r => !string.IsNullOrEmpty(r)).Distinct()));
+            new HashDiffWriter(output).Write(result, infos);
+            stderr.WriteLine($"[Info] {targets.Length} hashes, {result.Groups.Count} groups, {result.Pairs.Count} pairs, {result.Suggestions.Count} suggestions");
         }
 
         private static void RunUnhash(CliOptions options, ConsoleRaiderSender sender, CancellationToken cancellationToken)

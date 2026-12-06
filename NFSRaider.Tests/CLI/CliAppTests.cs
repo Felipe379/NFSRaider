@@ -86,6 +86,32 @@ namespace NFSRaider.Tests.CLI
         }
 
         [Fact]
+        public async Task ShouldPrintGroupsAndPairs()
+        {
+            var hashes = string.Join(" ", new[] { 0, 1, 2, 4, 5, 6, 7 }.Select(n => $"0x{0xDB6BEE00 + (uint)n * 0x121881:X8}")) + " 0xDB6BEE06";
+
+            var result = await Run("hash-diff", "--hashes", hashes, "--main-keys", "false", "--user-keys", "false");
+
+            var lines = result.Output.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal("[Group 1] Character :: position 4 :: 7 hashes :: missing offsets 3", lines[0]);
+            Assert.Equal("0xDB6BEE00 :: +0", lines[1]);
+            Assert.Contains("[Pair] 0xDB6BEE00 :: 0xDB6BEE06 :: position 0 +6", lines);
+            Assert.DoesNotContain(lines, c => c.StartsWith(":Hash"));
+        }
+
+        [Fact]
+        public async Task ShouldReturnZeroWithNothingToCompare()
+        {
+            var result = await Run("hash-diff", "--hashes", "zz", "--main-keys", "false", "--user-keys", "false");
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal(string.Empty, result.Output);
+            Assert.Contains("[Info] 0 hashes, 0 groups, 0 pairs, 0 suggestions", result.Error);
+        }
+
+        [Fact]
         public async Task ShouldExplainValidationErrorsWithExitCodeOne()
         {
             var result = await Run("unhash", "--hashes", "0x1", "--main-keys", "false", "--user-keys", "false");

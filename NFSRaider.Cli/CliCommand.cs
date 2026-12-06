@@ -15,6 +15,8 @@ namespace NFSRaider.Cli
         [Display(Name = "unresolved")]
         Unresolved,
         [Display(Name = "export-keys")]
-        ExportKeys
+        ExportKeys,
+        [Display(Name = "hash-diff")]
+        HashDiff
     }
 }

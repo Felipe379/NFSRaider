@@ -1009,10 +1009,12 @@
             // 
             // MenuUseSimdToolStripMenuItem
             // 
+            MenuUseSimdToolStripMenuItem.Checked = true;
             MenuUseSimdToolStripMenuItem.CheckOnClick = true;
+            MenuUseSimdToolStripMenuItem.CheckState = System.Windows.Forms.CheckState.Checked;
             MenuUseSimdToolStripMenuItem.Name = "MenuUseSimdToolStripMenuItem";
             MenuUseSimdToolStripMenuItem.Size = new System.Drawing.Size(204, 22);
-            MenuUseSimdToolStripMenuItem.Text = "Use SIMD (experimental)";
+            MenuUseSimdToolStripMenuItem.Text = "Use SIMD";
             MenuUseSimdToolStripMenuItem.ToolTipText = "Bruteforce VLT and VLT64 hashes in parallel lanes using AVX2 instructions (ignored if the CPU doesn't support AVX2)";
             // 
             // GrpKeyFilesOptions

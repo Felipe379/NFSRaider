@@ -1,6 +1,7 @@
 ﻿using NFSRaider.Enums;
 using NFSRaider.Helpers;
 using NFSRaider.Raider.Model;
+using NFSRaider.Raider.Search;
 using System;
 using System.Collections.Generic;
 using System.CommandLine;
@@ -56,39 +57,44 @@ namespace NFSRaider.Cli
                 DefaultValueFactory = _ => Math.Max(1, Environment.ProcessorCount / 2)
             };
             threads.Validators.Add(r => ValidateRange(r, "--threads", 1, Environment.ProcessorCount));
-            var mainKeys = BoolOption("--main-keys", "Use the main keys.", true);
-            var userKeys = BoolOption("--user-keys", "Use the user keys.", true);
+            var mainKeys = BoolOption("--main-keys", "Use all the files under the Keys\\MainKeys folder.", true);
+            var userKeys = BoolOption("--user-keys", "Use all the files under the Keys\\UserKeys folder.", true);
             var caseOption = new Option<CaseOptions>("--case")
             {
-                Description = $"Force the case of the keys. Valid: {EnumNames<CaseOptions>()}. Default: None.",
+                Description = $"Case applied to the strings of the keys files. All tries them as they are, in lowercase and in uppercase. Valid: {EnumNames<CaseOptions>()}. Default: None.",
                 DefaultValueFactory = _ => CaseOptions.None,
                 CustomParser = r => ParseEnum<CaseOptions>(r, "--case")
             };
             var endianness = new Option<Endianness>("--endianness")
             {
-                Description = $"Endianness of the hashes. Valid: {EnumNames<Endianness>()}. Default: BigEndian.",
+                Description = $"Byte order of the hashes. BigEndian: files from PowerPC consoles (Xbox 360, PS3, GameCube, Wii) and hashes typed as their real value. LittleEndian: files from PC (and PS2, Xbox) and bytes copied from their hex. Some file formats of the PowerPC consoles may still use little-endian. Valid: {EnumNames<Endianness>()}. Default: BigEndian.",
                 DefaultValueFactory = _ => Endianness.BigEndian,
                 CustomParser = r => ParseEnum<Endianness>(r, "--endianness")
             };
             var hashes = new Option<string>("--hashes")
             {
-                Description = "Hashes to unhash, one per line or separated by space (quote the list). Required, or --hashes-file."
+                Description = "Hashes to unhash in hexadecimal, separated by spaces, tabs or new lines (quote the list). Values that aren't valid hashes are ignored. Required, or --hashes-file."
             };
             var hashesFile = FileOption("--hashes-file", "--hashes");
-            var bruteforce = BoolOption("--bruteforce", "Try to bruteforce combinations of the variations.", false);
-            var prefixes = TextOption("--prefixes", "Prefixes, separated by comma or one per line.");
+            var bruteforce = BoolOption("--bruteforce", "Generate strings from the prefixes, variations and suffixes and compare their hashes with the given hashes.", false);
+            var prefixes = TextOption("--prefixes", "Prefixes, separated by comma or one per line. An empty entry also tries without prefix: an empty line or a comma at the end of a line.");
             var prefixesFile = FileOption("--prefixes-file", "--prefixes");
-            var suffixes = TextOption("--suffixes", "Suffixes, separated by comma or one per line.");
+            var suffixes = TextOption("--suffixes", "Suffixes, separated by comma or one per line. An empty entry also tries without suffix: an empty line or a comma at the end of a line.");
             var suffixesFile = FileOption("--suffixes-file", "--suffixes");
-            var variations = TextOption("--variations", "Variations, separated by comma or one per line.");
+            var variations = TextOption("--variations", "Variations, separated by comma or one per line. An empty entry adds an empty variation, which only generates repeated strings and makes the bruteforce slower. [CAR] adds all its substrings. <Car> adds the case variations (original, UPPERCASE, lowercase). <[Car]> or [<Car>] combines both (only one level of nesting). {C;A;R;[1-3-0]} adds the combinations of 1 to 3 items of the group, without repetition (last digit 0) or with repetition (1).");
             var variationsFile = FileOption("--variations-file", "--variations");
-            var wordsBetween = TextOption("--words-between", "Words between the variations, separated by comma.");
+            var wordsBetween = TextOption("--words-between", "Words between the variations, separated by comma. A new line is not a separator here, it becomes part of the word. Leave it empty, or add an empty entry (e.g. a comma at the end), to join the variations without a word between them.");
             var wordsBetweenFile = FileOption("--words-between-file", "--words-between");
-            var textPairs = new[] { (hashes, hashesFile), (prefixes, prefixesFile), (suffixes, suffixesFile), (variations, variationsFile), (wordsBetween, wordsBetweenFile) };
-            var min = RangeOption("--min", "Minimum amount of variations, from 1 to 100. Default: 1.", 1);
-            var max = RangeOption("--max", "Maximum amount of variations, from 1 to 100. Default: 6.", 6);
-            var repetition = BoolOption("--repetition", "Allow repeating variations.", true);
-            var simd = BoolOption("--simd", "Use SIMD on the bruteforce.", false);
+            var tails = TextOption("--tails", "Endings that can be added to or removed from a name (e.g. .MIH,_L), separated by comma or one per line.");
+            var tailsFile = FileOption("--tails-file", "--tails");
+            var textPairs = new[] { (hashes, hashesFile), (prefixes, prefixesFile), (suffixes, suffixesFile), (variations, variationsFile), (wordsBetween, wordsBetweenFile), (tails, tailsFile) };
+            var maxPosition = RangeOption("--max-position", $"Highest character position where a difference is searched, counted from the end of the string (0 is the last character), from 1 to {SiblingSearch.DefaultMaxPosition}. Default: {SiblingSearch.DefaultMaxPosition}.", SiblingSearch.DefaultMaxPosition, 1, SiblingSearch.DefaultMaxPosition);
+            var minGroup = RangeOption("--min-group", $"Minimum number of hashes in a group, from 2 to 100. Smaller sets are listed as pairs. Default: {SiblingSearch.DefaultMinGroup}.", SiblingSearch.DefaultMinGroup, 2, 100);
+            var pairs = BoolOption("--pairs", "Also list pairs of hashes that are not part of a group.", true);
+            var min = RangeOption("--min", "Minimum number of variations in each generated string, from 1 to 100. Default: 1.", 1, 1, 100);
+            var max = RangeOption("--max", "Maximum number of variations in each generated string, from 1 to 100. Default: 6.", 6, 1, 100);
+            var repetition = BoolOption("--repetition", "Allow the same variation to be used more than once in a generated string.", true);
+            var simd = BoolOption("--simd", "Bruteforce Vlt and Vlt64 hashes in parallel lanes using AVX2 instructions (ignored for the other types or if the CPU doesn't support AVX2).", true);
             var strings = new Option<string[]>("--strings")
             {
                 Description = "Strings to hash, separated by space (quote the ones with spaces). To hash the lines of a file, use hash-file.",
@@ -118,11 +124,12 @@ namespace NFSRaider.Cli
                 CustomParser = r => ParseLayout(r)
             };
 
+            var statuses = "Status: Known (at least one known string), Unresolved (in the unresolved keys files, some with a known start of the string), Unknown (not found in the keys files nor in the unresolved keys files).";
             var commands = new (CliCommand Command, string Description, Option[] Options)[]
             {
-                (CliCommand.Unhash, "Finds the strings of hashes using the keys and/or bruteforce. Example: unhash --hashes \"0x1A2B3C4D 0x5E6F7A8B\" --type Vlt --game Carbon,Shared. With keys and --bruteforce, a hash can appear as Unknown (keys search) and later as Known (bruteforce): the last line of each hash wins.",
+                (CliCommand.Unhash, $"Finds the strings of hashes using the keys and/or bruteforce. Example: unhash --hashes \"0x1A2B3C4D 0x5E6F7A8B\" --type Vlt --game Carbon,Shared. With keys and --bruteforce, a hash can appear as Unknown (keys search) and later as Known (bruteforce): the last line of each hash wins. {statuses}",
                     new Option[] { typeSingle, game, output, threads, mainKeys, userKeys, caseOption, endianness, hashes, hashesFile, bruteforce, prefixes, prefixesFile, suffixes, suffixesFile, variations, variationsFile, wordsBetween, wordsBetweenFile, min, max, repetition, simd }),
-                (CliCommand.UnhashFile, "Finds the strings of the hashes read from a file. Example: unhash-file --file data.bin --layout read,skip:4 --start 0x10",
+                (CliCommand.UnhashFile, $"Finds the strings of the hashes read from a file. Example: unhash-file --file data.bin --layout read,skip:4 --start 0x10. {statuses}",
                     new Option[] { typeSingle, game, output, threads, mainKeys, userKeys, caseOption, endianness, file, start, end, layout }),
                 (CliCommand.Hash, "Hashes strings. Example: hash --strings abc \"d e f\" --type Bin,Vlt",
                     new Option[] { typeList, output, strings }),
@@ -131,7 +138,9 @@ namespace NFSRaider.Cli
                 (CliCommand.Unresolved, "Lists the hashes of the keys files that are still unresolved. Example: unresolved --type Vlt --game Carbon,Shared",
                     new Option[] { typeSingle, game, output }),
                 (CliCommand.ExportKeys, "Writes all the known keys, one per line. The output is large, use --output to write it to a file. Example: export-keys --output keys.txt --game Carbon,Shared",
-                    new Option[] { game, output, threads, mainKeys, userKeys })
+                    new Option[] { game, output, threads, mainKeys, userKeys }),
+                (CliCommand.HashDiff, $"Finds Bin hashes that are siblings: the same length with one character changed by up to {SiblingSearch.MaxDelta}, or a known tail added or removed. Lists groups and pairs among the hashes (default: the unresolved hashes of --game) and names suggested from the known keys (only digit changes, including two-digit indices, and tails). Accepts the output of the other commands in --hashes-file. Example: hash-diff --game HotPursuit2,Shared --tails \".MIH,_L\"",
+                    new Option[] { game, output, threads, mainKeys, userKeys, caseOption, hashes, hashesFile, maxPosition, tails, tailsFile, minGroup, pairs })
             };
 
             var root = new RootCommand("NFSRaider command line. Exit codes: 0 success (even if nothing was found), 1 invalid arguments or validation, 2 error during the execution, 130 interrupted with Ctrl+C.");
@@ -143,10 +152,10 @@ namespace NFSRaider.Cli
                 foreach (var option in commandOptions)
                     command.Add(option);
 
-                if (commandOptions.Contains(hashes))
-                    command.Validators.Add(r => ValidateTextPairs(r, textPairs, hashes));
-
                 var current = commandName;
+
+                if (commandOptions.Contains(hashes))
+                    command.Validators.Add(r => ValidateTextPairs(r, textPairs, current == CliCommand.HashDiff ? null : hashes));
 
                 command.SetAction((parseResult, cancellationToken) =>
                 {
@@ -177,7 +186,11 @@ namespace NFSRaider.Cli
                         File = Value(parseResult, file),
                         Start = Value(parseResult, start),
                         End = Value(parseResult, end),
-                        Layout = Value(parseResult, layout)
+                        Layout = Value(parseResult, layout),
+                        MaxPosition = Value(parseResult, maxPosition),
+                        Tails = Value(parseResult, tailsFile) ?? Value(parseResult, tails),
+                        MinGroup = Value(parseResult, minGroup),
+                        Pairs = Value(parseResult, pairs)
                     }, cancellationToken));
                 });
 
@@ -196,7 +209,7 @@ namespace NFSRaider.Cli
         {
             return new Option<HashType>("--type")
             {
-                Description = $"{description}. Valid: {EnumNames<HashType>()}. Default: Bin.",
+                Description = $"{description}. VltBin: Vlt hash of the Bin hash written as 0x hex text. VltVlt: Vlt hash of the Vlt hash written as 0x hex text. Valid: {EnumNames<HashType>()}. Default: Bin.",
                 DefaultValueFactory = _ => HashType.Bin,
                 CustomParser = parser
             };
@@ -215,7 +228,7 @@ namespace NFSRaider.Cli
         {
             return new Option<string>(name)
             {
-                Description = $"{description} Or {name}-file.",
+                Description = $"{description} Backslash escapes the next character: use \\\\ for a backslash (e.g. REPLAY\\\\MAY31\\\\) and \\, for a comma. Or {name}-file.",
                 DefaultValueFactory = _ => string.Empty
             };
         }
@@ -248,14 +261,14 @@ namespace NFSRaider.Cli
             return result.GetResult(option) is OptionResult { Implicit: false };
         }
 
-        private static Option<int> RangeOption(string name, string description, int defaultValue)
+        private static Option<int> RangeOption(string name, string description, int defaultValue, int minimum, int maximum)
         {
             var option = new Option<int>(name)
             {
                 Description = description,
                 DefaultValueFactory = _ => defaultValue
             };
-            option.Validators.Add(r => ValidateRange(r, name, 1, 100));
+            option.Validators.Add(r => ValidateRange(r, name, minimum, maximum));
             return option;
         }
 

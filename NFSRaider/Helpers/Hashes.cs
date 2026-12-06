@@ -1,5 +1,9 @@
-﻿using System;
+﻿using NFSRaider.Enums;
+using NFSRaider.Results;
+using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace NFSRaider.Helpers
@@ -32,6 +36,39 @@ namespace NFSRaider.Helpers
             };
 
             return regex.IsMatch(hash) && TryParse(hash, numericBase, out _);
+        }
+
+        public static IEnumerable<ulong> ParseList(string text, bool isHash64, int numericBase, Endianness endianness)
+        {
+            var validHashes = text.Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(c => Regex.Replace(c, @"[^0-9A-Za-z]", ""))
+                .Where(c => IsValidHash(c, isHash64, numericBase))
+                .ToArray();
+
+            var reversedHashes = validHashes.Select(h => Reverse(h, isHash64, numericBase));
+            var hashes = validHashes.Select(h => Parse(h, numericBase));
+
+            return endianness switch
+            {
+                Endianness.BigEndian => hashes,
+                Endianness.LittleEndian => reversedHashes,
+                Endianness.Both => hashes.Concat(reversedHashes),
+                _ => throw new ArgumentOutOfRangeException(nameof(endianness), endianness, null)
+            };
+        }
+
+        public static string FirstFieldOfResultLines(string text)
+        {
+            var lines = text.Split('\n')
+                .Select(c => c.TrimEnd('\r'))
+                .Where(c => !c.StartsWith(':') && !c.StartsWith('['))
+                .Select(c =>
+                {
+                    var separator = c.IndexOf(ResultsFile.Separator, StringComparison.Ordinal);
+                    return separator < 0 ? c : c[..separator];
+                });
+
+            return string.Join("\n", lines);
         }
 
         public static ulong Parse(string hash, int numericBase)

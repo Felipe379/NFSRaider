@@ -54,6 +54,20 @@ namespace NFSRaider.Tests.CLI
         }
 
         [Fact]
+        public void ShouldUseHashDiffDefaultsWithoutHashes()
+        {
+            var result = Run("hash-diff");
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal(CliCommand.HashDiff, result.Options.Command);
+            Assert.Null(result.Options.Hashes);
+            Assert.Equal(64, result.Options.MaxPosition);
+            Assert.Equal(3, result.Options.MinGroup);
+            Assert.True(result.Options.Pairs);
+            Assert.Equal(string.Empty, result.Options.Tails);
+        }
+
+        [Fact]
         public void ShouldParseEnumNamesIgnoringCase()
         {
             var options = Run("unhash", "--hashes", "0x1", "--type", "vltbin", "--endianness", "littleendian", "--case", "ALL").Options;
@@ -71,7 +85,9 @@ namespace NFSRaider.Tests.CLI
         [InlineData("unhash --hashes 0x1 --max 101", "--max")]
         [InlineData("hash --strings a --type ,", "Invalid --type ','")]
         [InlineData("unhash --hashes 0x1 --game ,", "Invalid --game ','")]
-        [InlineData("", "Valid commands: unhash, unhash-file, hash, hash-file, unresolved, export-keys")]
+        [InlineData("hash-diff --max-position 65", "--max-position must be a number between 1 and 64")]
+        [InlineData("hash-diff --min-group 1", "--min-group must be a number between 2 and 100")]
+        [InlineData("", "Valid commands: unhash, unhash-file, hash, hash-file, unresolved, export-keys, hash-diff")]
         public void ShouldRejectInvalidValuesListingTheValidOnes(string options, string expected)
         {
             var result = Run(options.Split(' ', StringSplitOptions.RemoveEmptyEntries));
@@ -160,6 +176,7 @@ namespace NFSRaider.Tests.CLI
         [Theory]
         [InlineData("unhash", "Option --hashes or --hashes-file is required")]
         [InlineData("unhash --hashes 0x1 --suffixes a --suffixes-file x", "Use --suffixes or --suffixes-file, not both")]
+        [InlineData("hash-diff --tails a --tails-file x", "Use --tails or --tails-file, not both")]
         public void ShouldRequireOneOfTextOrFile(string commandLine, string expected)
         {
             var result = Run(commandLine.Split(' ', StringSplitOptions.RemoveEmptyEntries));

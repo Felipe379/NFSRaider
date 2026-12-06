@@ -1,4 +1,5 @@
-﻿using NFSRaider.Helpers;
+﻿using NFSRaider.Enums;
+using NFSRaider.Helpers;
 using System.Collections.Generic;
 using Xunit;
 
@@ -65,6 +66,14 @@ namespace NFSRaider.Tests
         public void ShouldReverseHashCorrectly(string hash, bool isHash64, ulong expected)
         {
             Assert.Equal(expected, Hashes.Reverse(hash, isHash64, 16));
+        }
+
+        [Fact]
+        public void ShouldTakeTheFirstFieldOfResultLines()
+        {
+            var text = ":Hash :: Type :: Status :: Info :: String:\n0xDB6BEE00 :: BIN :: Known ::  :: CAFE\n[Info] 1 unique\n0xDB6BEE06";
+
+            Assert.Equal(new ulong[] { 0xDB6BEE00, 0xDB6BEE06 }, Hashes.ParseList(Hashes.FirstFieldOfResultLines(text), false, 16, Endianness.BigEndian));
         }
     }
 }

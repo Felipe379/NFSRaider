@@ -45,7 +45,17 @@ namespace NFSRaider.Hash
 
         public static uint Hash32(string stringToHash)
         {
-            return Hash32(Encoding.Latin1.GetBytes(stringToHash));
+            var hash = uint.MaxValue;
+
+            foreach (var value in stringToHash)
+            {
+                if (value > 0xFF)
+                    return Hash32(Encoding.Latin1.GetBytes(stringToHash));
+
+                hash = hash * Multiplier + value;
+            }
+
+            return hash;
         }
 
         public static uint Hash32(ReadOnlySpan<byte> bytesToHash)

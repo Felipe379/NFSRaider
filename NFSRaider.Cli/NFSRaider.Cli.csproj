@@ -4,7 +4,7 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>$(DotNetVersion)</TargetFramework>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <OutDir>$(MSBuildThisFileDirectory)..\NFSRaider\bin\$(Configuration)\$(DotNetVersion)\</OutDir>
+    <OutDir>..\NFSRaider\bin\$(Configuration)\$(DotNetVersion)\</OutDir>
   </PropertyGroup>
 
   <ItemGroup>
