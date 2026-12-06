@@ -9394,6 +9394,12 @@ attack
 AtTargetActivity
 attmptvehstp
 Attract
+ATTRACT_FR
+ATTRACT_GE
+ATTRACT_IT
+ATTRACT_RU
+ATTRACT_S4
+ATTRACT_SP
 Attrib::AttributeKey
 Attrib::Blob
 Attrib::ClassKey
@@ -32809,6 +32815,7 @@ gasstationroof_seq
 gasstationsupport
 gasstationsupport_seq
 gate
+gate_01
 gate_owned
 gate_seq
 GateActivity
@@ -37829,6 +37836,7 @@ hud_mswheel
 HUD_SHOP1
 HUD_SHOP2
 hud_sound_map
+HUD_TRAILING
 hud2
 hud3
 hud3DDamageFlashInterval
@@ -43049,6 +43057,7 @@ MANUFACTURER_VAUXHALL
 MANUFACTURER_VOLKSWAGEN
 map
 map_area
+MAP_DOWN
 MAP_MANUFACTURER_ASTON_MARTIN
 MAP_MANUFACTURER_AUDI
 MAP_MANUFACTURER_BLANK
@@ -43086,6 +43095,7 @@ MAP_MANUFACTURER_SUBARU
 MAP_MANUFACTURER_TOYOTA
 MAP_MANUFACTURER_VOLKSWAGEN
 map_region
+MAP_UP
 MapArea
 MapCurve
 MapCurvePoint
@@ -52900,6 +52910,8 @@ pathfinder_outro
 patio_crash
 patioset_2_car
 Patrick
+PATTERN01
+PATTERN02
 PatternTexture
 Paul Linford and Chris Vrenna
 Paul M
@@ -82327,6 +82339,7 @@ Sprint Verona Tunnel DEMO
 Sprint Waterfront Road
 Sprint York Road
 sprinter
+sprk_debris
 sprkdir_lg1
 sprkdir_md1
 sprkline_lg1
