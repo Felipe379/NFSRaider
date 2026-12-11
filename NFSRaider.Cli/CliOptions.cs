@@ -21,6 +21,7 @@ namespace NFSRaider.Cli
         public string Suffixes { get; set; }
         public string Variations { get; set; }
         public string WordsBetween { get; set; }
+        public bool MixSeparators { get; set; }
         public int Min { get; set; }
         public int Max { get; set; }
         public bool Repetition { get; set; }

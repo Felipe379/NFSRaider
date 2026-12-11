@@ -9,4 +9,10 @@
   <ItemGroup>
     <ProjectReference Include="..\NFSRaider\NFSRaider.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Update="NFSRaiderForm.Configuration.cs;NFSRaiderForm.FileLayout.cs;NFSRaiderForm.Results.cs;NFSRaiderForm.State.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <EmbeddedResource Remove="NFSRaiderForm.*.resx" />
+  </ItemGroup>
 </Project>

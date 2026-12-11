@@ -31,7 +31,10 @@ namespace NFSRaider.Tests
         public static IEnumerable<object[]> InstancesToFindAllBruteforceCandidates => Enum.GetValues(typeof(HashType))
             .Cast<HashType>()
             .SelectMany(hashType => (hashType is HashType.Vlt or HashType.Vlt64 ? new[] { false, true } : new[] { false })
-                .SelectMany(useSimd => Scenarios.Select(scenario => new object[] { hashType, useSimd }.Concat(scenario).ToArray())));
+                .SelectMany(useSimd => new[] { false, true }
+                    .SelectMany(mixSeparators => Scenarios
+                        .Where(scenario => !mixSeparators || ((string)scenario[3]).Contains(','))
+                        .Select(scenario => new object[] { hashType, useSimd, mixSeparators }.Concat(scenario).ToArray()))));
 
         public static IEnumerable<object[]> InstancesToGenerateSpecialVariations => new List<object[]>
         {
@@ -83,13 +86,13 @@ namespace NFSRaider.Tests
 
         [Theory]
         [MemberData(nameof(InstancesToFindAllBruteforceCandidates))]
-        public void ShouldFindAllBruteforceCandidates(HashType hashType, bool useSimd, GenerateOption generateOption, string prefixes, string words, string separators, string suffixes, int minVariations, int maxVariations)
+        public void ShouldFindAllBruteforceCandidates(HashType hashType, bool useSimd, bool mixSeparators, GenerateOption generateOption, string prefixes, string words, string separators, string suffixes, int minVariations, int maxVariations)
         {
             var withRepetition = generateOption == GenerateOption.WithRepetition;
-            var candidates = CandidateGenerator.Generate(prefixes.Split(','), words.Split(','), separators.Split(','), suffixes.Split(','), minVariations, maxVariations, withRepetition).ToList();
+            var candidates = CandidateGenerator.Generate(prefixes.Split(','), words.Split(','), separators.Split(','), suffixes.Split(','), minVariations, maxVariations, withRepetition, mixSeparators).ToList();
             var candidatesSet = candidates.ToHashSet();
-            var nearMisses = CandidateGenerator.Generate(prefixes.Split(','), words.Split(','), separators.Split(','), suffixes.Split(','), Math.Max(1, minVariations - 1), maxVariations + 1, true)
-                .Concat(CandidateGenerator.Generate(new[] { "" }, words.Split(','), separators.Split(','), new[] { "" }, minVariations, maxVariations, true))
+            var nearMisses = CandidateGenerator.Generate(prefixes.Split(','), words.Split(','), separators.Split(','), suffixes.Split(','), Math.Max(1, minVariations - 1), maxVariations + 1, true, true)
+                .Concat(CandidateGenerator.Generate(new[] { "" }, words.Split(','), separators.Split(','), new[] { "" }, minVariations, maxVariations, true, true))
                 .Where(c => !candidatesSet.Contains(c))
                 .Distinct()
                 .ToList();
@@ -111,7 +114,7 @@ namespace NFSRaider.Tests
                 .ThenBy(c => c.Value, StringComparer.Ordinal)
                 .ToList();
 
-            var sender = Run(hashType, generateOption, Endianness.BigEndian, prefixes, suffixes, words, separators, minVariations, maxVariations, FormatTargets(hashType, targets), useSimd);
+            var sender = Run(hashType, generateOption, Endianness.BigEndian, prefixes, suffixes, words, separators, minVariations, maxVariations, FormatTargets(hashType, targets), useSimd, mixSeparators);
 
             var actual = sender.Results
                 .Select(r => (r.Hash, r.Value))
@@ -144,19 +147,21 @@ namespace NFSRaider.Tests
         }
 
         [Theory]
-        [InlineData(GenerateOption.WithRepetition, "", "a,b", "_", "", 1, 10, 1)]
-        [InlineData(GenerateOption.WithoutRepetition, "", "a,b,c,d,e,f", ",_", "", 1, 6, 1)]
-        [InlineData(GenerateOption.WithRepetition, "P_,", "a,b,c,d,e,f,g,h,i,j,k,l", ",_", ",_S", 1, 4, 2)]
-        public void ShouldHashEveryCandidateExactlyOnce(GenerateOption generateOption, string prefixes, string words, string separators, string suffixes, int minVariations, int maxVariations, int processorCount)
+        [InlineData(GenerateOption.WithRepetition, "", "a,b", "_", "", 1, 10, 1, false)]
+        [InlineData(GenerateOption.WithoutRepetition, "", "a,b,c,d,e,f", ",_", "", 1, 6, 1, false)]
+        [InlineData(GenerateOption.WithRepetition, "P_,", "a,b,c,d,e,f,g,h,i,j,k,l", ",_", ",_S", 1, 4, 2, false)]
+        [InlineData(GenerateOption.WithoutRepetition, "", "a,b,c,d,e", ",_,-", "", 1, 5, 1, true)]
+        [InlineData(GenerateOption.WithRepetition, "P_,", "a,b,c,d,e,f", ",_", ",_S", 1, 4, 2, true)]
+        public void ShouldHashEveryCandidateExactlyOnce(GenerateOption generateOption, string prefixes, string words, string separators, string suffixes, int minVariations, int maxVariations, int processorCount, bool mixSeparators)
         {
             var withRepetition = generateOption == GenerateOption.WithRepetition;
             var expected = Enumerable.Range(minVariations, maxVariations - minVariations + 1)
-                .SelectMany(count => CandidateGenerator.Generate(prefixes.Split(','), words.Split(','), separators.Split(',').Take(count == 1 ? 1 : int.MaxValue).ToArray(), suffixes.Split(','), count, count, withRepetition))
+                .SelectMany(count => CandidateGenerator.Generate(prefixes.Split(','), words.Split(','), separators.Split(',').Take(count == 1 ? 1 : int.MaxValue).ToArray(), suffixes.Split(','), count, count, withRepetition, mixSeparators))
                 .OrderBy(c => c, StringComparer.Ordinal)
                 .ToList();
 
             var hashFactory = new RecordingHashFactory();
-            var unhash = CreateUnhash(new FakeRaiderSender(), hashFactory, generateOption, Endianness.BigEndian, FormatTargets(HashType.Bin, new[] { 0x12345678UL }), prefixes, suffixes, words, separators, minVariations, maxVariations, processorCount);
+            var unhash = CreateUnhash(new FakeRaiderSender(), hashFactory, generateOption, Endianness.BigEndian, FormatTargets(HashType.Bin, new[] { 0x12345678UL }), prefixes, suffixes, words, separators, minVariations, maxVariations, processorCount, mixSeparators: mixSeparators);
             unhash.Raid(CancellationToken.None);
 
             var actual = hashFactory.HashedValues.OrderBy(c => c, StringComparer.Ordinal).ToList();
@@ -246,6 +251,17 @@ namespace NFSRaider.Tests
         }
 
         [Fact]
+        public void ShouldGenerateTheSeparatorOfEachJunctionWhenMixingSeparators()
+        {
+            var expected = new[] { "MIRRORSIDEGLASS", "MIRROR_SIDEGLASS", "MIRRORSIDE_GLASS", "MIRROR_SIDE_GLASS" };
+
+            var actual = CandidateGenerator.Generate(new[] { "" }, new[] { "MIRROR", "SIDE", "GLASS" }, new[] { "", "_" }, new[] { "" }, 3, 3, false, true)
+                .Where(c => c.Replace("_", "") == "MIRRORSIDEGLASS");
+
+            Assert.Equal(expected.OrderBy(c => c, StringComparer.Ordinal), actual.OrderBy(c => c, StringComparer.Ordinal));
+        }
+
+        [Fact]
         public async Task ShouldDeliverSameResultsWhenTimerUpdatesDuringBruteforce()
         {
             var words = "a,b,c,d,e,f,g,h,i,j,k,l";
@@ -295,17 +311,17 @@ namespace NFSRaider.Tests
             Assert.Contains(sender.Results, r => r.Value == "a");
         }
 
-        private static FakeRaiderSender Run(HashType hashType, GenerateOption generateOption, Endianness endianness, string prefixes, string suffixes, string variations, string separators, int minVariations, int maxVariations, string targets, bool useSimd = false)
+        private static FakeRaiderSender Run(HashType hashType, GenerateOption generateOption, Endianness endianness, string prefixes, string suffixes, string variations, string separators, int minVariations, int maxVariations, string targets, bool useSimd = false, bool mixSeparators = false)
         {
             var sender = new FakeRaiderSender();
-            var unhash = CreateUnhash(sender, HashFactory.GetHashType(hashType), generateOption, endianness, targets, prefixes, suffixes, variations, separators, minVariations, maxVariations, useSimd: useSimd);
+            var unhash = CreateUnhash(sender, HashFactory.GetHashType(hashType), generateOption, endianness, targets, prefixes, suffixes, variations, separators, minVariations, maxVariations, useSimd: useSimd, mixSeparators: mixSeparators);
 
             unhash.Raid(CancellationToken.None);
 
             return sender;
         }
 
-        private static Unhash CreateUnhash(FakeRaiderSender sender, HashFactory hashFactory, GenerateOption generateOption, Endianness endianness, string targets, string prefixes, string suffixes, string variations, string separators, int minVariations, int maxVariations, int processorCount = 0, bool useSimd = false)
+        private static Unhash CreateUnhash(FakeRaiderSender sender, HashFactory hashFactory, GenerateOption generateOption, Endianness endianness, string targets, string prefixes, string suffixes, string variations, string separators, int minVariations, int maxVariations, int processorCount = 0, bool useSimd = false, bool mixSeparators = false)
         {
             return new Unhash(sender, hashFactory, CaseFactory.GetCaseType(CaseOptions.None), new UnhashOptions
             {
@@ -318,6 +334,7 @@ namespace NFSRaider.Tests
                 Suffixes = suffixes,
                 Variations = variations,
                 WordsBetweenVariations = separators,
+                MixSeparators = mixSeparators,
                 MinVariations = minVariations,
                 MaxVariations = maxVariations,
                 ProcessorCount = processorCount > 0 ? processorCount : Environment.ProcessorCount,

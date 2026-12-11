@@ -11,6 +11,7 @@ namespace NFSRaider.Raider.Model
         public int MinCount { get; set; }
         public int MaxCount { get; set; }
         public int SeparatorsCount { get; set; }
+        public bool MixSeparators { get; set; }
         public bool UseSimd { get; set; }
         public int InversionBudget { get; set; } = BruteforceSearch.DefaultInversionBudget;
         public int? InversionTailDepth { get; set; }

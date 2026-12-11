@@ -19,18 +19,24 @@ namespace NFSRaider.Tests
             new object[] { false, "P_", "a,b,c,d", "_", ",_S,_T", 1, 3 },
             new object[] { true, "", "x,y", "", "", 1, 4 },
             new object[] { true, "PREFIX_LONGER_THAN_24_BYTES_,X", "ab,c", "-", "_TAIL", 2, 3 },
+            new object[] { true, "P_,", "a,bb,c", ",_,-", ",_S", 1, 3 },
+            new object[] { true, "", "a,b", "_,_", ",_", 1, 3 },
+            new object[] { false, "P_", "a,b,c,d", "_,", ",_S", 1, 3 },
         };
 
         public static IEnumerable<object[]> InstancesToFindSameCandidatesForEveryInversionDepth => new[] { -1, 0, 1, 2 }
-            .SelectMany(tailDepth => Scenarios.Select(scenario => scenario.Append(tailDepth).ToArray()));
+            .SelectMany(tailDepth => new[] { false, true }
+                .SelectMany(mixSeparators => Scenarios
+                    .Where(scenario => !mixSeparators || ((string)scenario[3]).Contains(','))
+                    .Select(scenario => scenario.Append(tailDepth).Append(mixSeparators).ToArray())));
 
         [Theory]
         [MemberData(nameof(InstancesToFindSameCandidatesForEveryInversionDepth))]
-        public void ShouldFindSameCandidatesForEveryInversionDepth(bool withRepetition, string prefixes, string words, string separators, string suffixes, int minVariations, int maxVariations, int tailDepth)
+        public void ShouldFindSameCandidatesForEveryInversionDepth(bool withRepetition, string prefixes, string words, string separators, string suffixes, int minVariations, int maxVariations, int tailDepth, bool mixSeparators)
         {
             var separatorsList = separators.Split(',');
             var candidates = Enumerable.Range(minVariations, maxVariations - minVariations + 1)
-                .SelectMany(count => CandidateGenerator.Generate(prefixes.Split(','), words.Split(','), separatorsList.Take(count == 1 ? 1 : int.MaxValue).ToArray(), suffixes.Split(','), count, count, withRepetition))
+                .SelectMany(count => CandidateGenerator.Generate(prefixes.Split(','), words.Split(','), separatorsList.Take(count == 1 ? 1 : int.MaxValue).ToArray(), suffixes.Split(','), count, count, withRepetition, mixSeparators))
                 .ToList();
             var targets = candidates
                 .Where((_, index) => index % 5 == 0)
@@ -40,7 +46,6 @@ namespace NFSRaider.Tests
             var expected = candidates
                 .Select(value => (Hash: ReferenceHashes.Hash(HashType.Bin, value), Value: value))
                 .Where(c => targets.Contains(c.Hash))
-                .Distinct()
                 .OrderBy(c => c.Value, StringComparer.Ordinal)
                 .ToList();
 
@@ -49,7 +54,7 @@ namespace NFSRaider.Tests
             {
                 -1 => 1,
                 0 => targets.Count * 2,
-                _ => targets.Count * (int)Math.Pow(wordsCount, tailDepth),
+                _ => targets.Count * (int)Math.Pow(wordsCount * (mixSeparators ? separatorsList.Length : 1), tailDepth),
             };
 
             var results = new ConcurrentBag<(ulong Hash, string Value)>();
@@ -62,6 +67,7 @@ namespace NFSRaider.Tests
                 MinCount = minVariations,
                 MaxCount = maxVariations,
                 SeparatorsCount = separatorsList.Length,
+                MixSeparators = mixSeparators,
                 InversionBudget = budget,
                 InversionTailDepth = tailDepth,
             });
@@ -71,9 +77,49 @@ namespace NFSRaider.Tests
                 search.Run(count, separatorsList.Take(count == 1 ? 1 : int.MaxValue).ToArray(), 2, CancellationToken.None);
             }
 
-            var actual = results.Distinct().OrderBy(c => c.Value, StringComparer.Ordinal).ToList();
+            var actual = results.OrderBy(c => c.Value, StringComparer.Ordinal).ToList();
 
             Assert.Equal(expected, actual);
+            Assert.Equal(search.TotalCandidates, (double)search.TestedCandidates);
+        }
+
+        public static IEnumerable<object[]> InstancesToDeliverEveryCandidateAsManyTimesAsGenerated => new (HashType? HashType, bool UseSimd)[] { (HashType.Vlt, true), (HashType.Vlt64, true), (HashType.Vlt, false), (null, false) }
+            .SelectMany(factory => new[] { false, true }
+                .SelectMany(mixSeparators => Scenarios
+                    .Where(scenario => !mixSeparators || ((string)scenario[3]).Contains(','))
+                    .Select(scenario => scenario.Append(factory.HashType).Append(factory.UseSimd).Append(mixSeparators).ToArray())));
+
+        [Theory]
+        [MemberData(nameof(InstancesToDeliverEveryCandidateAsManyTimesAsGenerated))]
+        public void ShouldDeliverEveryCandidateAsManyTimesAsGenerated(bool withRepetition, string prefixes, string words, string separators, string suffixes, int minVariations, int maxVariations, HashType? hashType, bool useSimd, bool mixSeparators)
+        {
+            var hashFactory = hashType.HasValue ? HashFactory.GetHashType(hashType.Value) : new RecordingHashFactory();
+            var separatorsList = separators.Split(',');
+            var expected = Enumerable.Range(minVariations, maxVariations - minVariations + 1)
+                .SelectMany(count => CandidateGenerator.Generate(prefixes.Split(','), words.Split(','), separatorsList.Take(count == 1 ? 1 : int.MaxValue).ToArray(), suffixes.Split(','), count, count, withRepetition, mixSeparators))
+                .OrderBy(c => c, StringComparer.Ordinal)
+                .ToList();
+
+            var results = new ConcurrentBag<string>();
+            var search = new BruteforceSearch(hashFactory, expected.Select(hashFactory.Hash).ToHashSet(), (_, value) => results.Add(value), new BruteforceSearchOptions
+            {
+                Words = words.Split(','),
+                Prefixes = prefixes.Split(','),
+                Suffixes = suffixes.Split(','),
+                WithRepetition = withRepetition,
+                MinCount = minVariations,
+                MaxCount = maxVariations,
+                SeparatorsCount = separatorsList.Length,
+                MixSeparators = mixSeparators,
+                UseSimd = useSimd,
+            });
+
+            for (int count = minVariations; count <= maxVariations; count++)
+            {
+                search.Run(count, separatorsList.Take(count == 1 ? 1 : int.MaxValue).ToArray(), 2, CancellationToken.None);
+            }
+
+            Assert.Equal(expected, results.OrderBy(c => c, StringComparer.Ordinal));
             Assert.Equal(search.TotalCandidates, (double)search.TestedCandidates);
         }
 
@@ -111,7 +157,7 @@ namespace NFSRaider.Tests
                 search.Run(count, new[] { "_" }, 2, CancellationToken.None);
             }
 
-            Assert.Equal(expected, results.Select(r => r.Value).Distinct().OrderBy(c => c, StringComparer.Ordinal));
+            Assert.Equal(expected, results.Select(r => r.Value).OrderBy(c => c, StringComparer.Ordinal));
             Assert.All(results, r => Assert.Equal(ReferenceHashes.Hash(hashType, r.Value), r.Hash));
             Assert.Equal(search.TotalCandidates, (double)search.TestedCandidates);
         }

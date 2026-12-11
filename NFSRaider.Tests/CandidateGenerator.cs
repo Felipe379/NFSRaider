@@ -5,16 +5,14 @@ namespace NFSRaider.Tests
 {
     public static class CandidateGenerator
     {
-        public static IEnumerable<string> Generate(string[] prefixes, string[] words, string[] separators, string[] suffixes, int minVariations, int maxVariations, bool withRepetition)
+        public static IEnumerable<string> Generate(string[] prefixes, string[] words, string[] separators, string[] suffixes, int minVariations, int maxVariations, bool withRepetition, bool mixSeparators = false)
         {
             for (int count = minVariations; count <= maxVariations; count++)
             {
                 foreach (var sequence in GenerateSequences(words, count, withRepetition, new List<int>()))
                 {
-                    foreach (var separator in separators)
+                    foreach (var middle in JoinSequence(sequence, separators, mixSeparators))
                     {
-                        var middle = string.Join(separator, sequence);
-
                         foreach (var prefix in prefixes)
                         {
                             foreach (var suffix in suffixes)
@@ -25,6 +23,20 @@ namespace NFSRaider.Tests
                     }
                 }
             }
+        }
+
+        private static IEnumerable<string> JoinSequence(string[] sequence, string[] separators, bool mixSeparators)
+        {
+            if (!mixSeparators)
+                return separators.Select(separator => string.Join(separator, sequence));
+
+            IEnumerable<string> joined = new[] { sequence[0] };
+            foreach (var word in sequence.Skip(1))
+            {
+                joined = joined.SelectMany(head => separators.Select(separator => head + separator + word)).ToList();
+            }
+
+            return joined;
         }
 
         private static IEnumerable<string[]> GenerateSequences(string[] words, int count, bool withRepetition, List<int> usedIndexes)

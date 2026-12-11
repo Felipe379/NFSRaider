@@ -55,7 +55,7 @@ namespace NFSRaider.Tests
         {
             var expected = new[]
             {
-                "Prefixes", "Suffixes", "WordsBetweenVariations", "Variations", "LoadedFromText", "MinVariations",
+                "Prefixes", "Suffixes", "WordsBetweenVariations", "MixSeparators", "Variations", "LoadedFromText", "MinVariations",
                 "MaxVariations", "ProcessorsCount", "WithRepetition", "NumericBase", "HashType", "Endianness",
                 "TryToBruteforce", "UseSimd", "UseMainKeys", "UseUserKeys", "UseMergedKeys", "KeepKeyFilesLoaded", "ForceHashListCase", "LoadOptionsTab", "RaiderMode", "FilePath",
                 "FileStartOffset", "FileEndOffset", "FileLayout", "FileRemoveDuplicates",

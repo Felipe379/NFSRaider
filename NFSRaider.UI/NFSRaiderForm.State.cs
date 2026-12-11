@@ -1,4 +1,5 @@
 ﻿using NFSRaider.Enums;
+using NFSRaider.Raider.Search;
 using System;
 
 namespace NFSRaider.UI
@@ -30,7 +31,7 @@ namespace NFSRaider.UI
             MenuImportConfigurationToolStripMenuItem.Enabled = isIdle;
             MenuLoadResultsToolStripMenuItem.Enabled = isIdle;
             MenuLoadUnresolvedHashesToolStripMenuItem.Enabled = isIdle;
-            MenuUseSimdToolStripMenuItem.Enabled = isIdle;
+            MenuUseSimdToolStripMenuItem.Enabled = isIdle && LaneTable.IsCpuSupported;
             CreateMergedKeysFileToolStripMenuItem.Enabled = isIdle && (ChkUseMainKeys.Checked || ChkUseUserKeys.Checked);
             BtnClear.Enabled = isIdle;
             CboRaiderMode.Enabled = isIdle;
@@ -53,6 +54,7 @@ namespace NFSRaider.UI
             TxtVariations.Enabled = isBruteforce;
             TxtSuffixes.Enabled = isBruteforce;
             TxtWordsBetweenVariations.Enabled = isBruteforce;
+            ChkMixSeparators.Enabled = isBruteforce;
             NumMinVariations.Enabled = isBruteforce;
             NumMaxVariations.Enabled = isBruteforce;
             NumProcessorsCount.Enabled = isBruteforce;

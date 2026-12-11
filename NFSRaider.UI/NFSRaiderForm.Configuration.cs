@@ -1,6 +1,7 @@
 ﻿using NFSRaider.Enums;
 using NFSRaider.Helpers;
 using NFSRaider.Raider.Model;
+using NFSRaider.Raider.Search;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -39,10 +40,11 @@ namespace NFSRaider.UI
                         NumProcessorsCount.Value = GetValidValue(NumProcessorsCount, importedData.ProcessorsCount);
                         CboNumericBase.SelectedIndex = GetValidIndex(CboNumericBase, importedData.NumericBase);
                         ChkBruteforceWithRepetition.Checked = importedData.WithRepetition ?? ChkBruteforceWithRepetition.Checked;
+                        ChkMixSeparators.Checked = importedData.MixSeparators ?? ChkMixSeparators.Checked;
                         CboEndianness.SelectedIndex = GetValidIndex(CboEndianness, importedData.Endianness);
                         CboHashTypes.SelectedIndex = GetValidIndex(CboHashTypes, importedData.HashType);
                         ChkTryToBruteforce.Checked = importedData.TryToBruteforce ?? ChkTryToBruteforce.Checked;
-                        MenuUseSimdToolStripMenuItem.Checked = importedData.UseSimd ?? MenuUseSimdToolStripMenuItem.Checked;
+                        MenuUseSimdToolStripMenuItem.Checked = LaneTable.IsCpuSupported && (importedData.UseSimd ?? MenuUseSimdToolStripMenuItem.Checked);
                         _isImportingConfiguration = true;
 
                         try
@@ -151,6 +153,7 @@ namespace NFSRaider.UI
                     Prefixes = TxtPrefixes.Text,
                     Suffixes = TxtSuffixes.Text,
                     WordsBetweenVariations = TxtWordsBetweenVariations.Text,
+                    MixSeparators = ChkMixSeparators.Checked,
                     Variations = TxtVariations.Text,
                     LoadedFromText = TxtLoadFromText.Text,
                     MinVariations = NumMinVariations.Value,
@@ -161,7 +164,7 @@ namespace NFSRaider.UI
                     Endianness = GetSelectedValue<Endianness>(CboEndianness),
                     HashType = GetSelectedValue<HashType>(CboHashTypes),
                     TryToBruteforce = ChkTryToBruteforce.Checked,
-                    UseSimd = MenuUseSimdToolStripMenuItem.Checked,
+                    UseSimd = LaneTable.IsCpuSupported ? MenuUseSimdToolStripMenuItem.Checked : null,
                     UseMainKeys = ChkUseMainKeys.Checked,
                     UseUserKeys = ChkUseUserKeys.Checked,
                     UseMergedKeys = ChkUseMergedKeys.Checked,

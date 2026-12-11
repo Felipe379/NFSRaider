@@ -218,6 +218,16 @@ namespace NFSRaider.UI
             }
         }
 
+        private void LstUnhashed_ClientSizeChanged(object sender, EventArgs e)
+        {
+            var index = DisplayedColumns.IndexOf(ResultsColumn.String);
+            if (index < 0 || index >= LstUnhashed.Columns.Count)
+                return;
+
+            var otherColumnsWidth = LstUnhashed.Columns.Cast<ColumnHeader>().Where((_, i) => i != index).Sum(c => c.Width);
+            LstUnhashed.Columns[index].Width = Math.Max(ColumnWidth(ResultsColumn.String), LstUnhashed.ClientSize.Width - otherColumnsWidth);
+        }
+
         private void LstUnhashed_ColumnClick(object sender, ColumnClickEventArgs e)
         {
             var column = DisplayedColumns[e.Column];

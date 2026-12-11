@@ -85,6 +85,7 @@ namespace NFSRaider.Cli
             var variationsFile = FileOption("--variations-file", "--variations");
             var wordsBetween = TextOption("--words-between", "Words between the variations, separated by comma. A new line is not a separator here, it becomes part of the word. Leave it empty, or add an empty entry (e.g. a comma at the end), to join the variations without a word between them.");
             var wordsBetweenFile = FileOption("--words-between-file", "--words-between");
+            var mixSeparators = BoolOption("--mix-separators", "Each junction between two variations picks its own word between them, instead of the same word in all the junctions (e.g. with --words-between \"-,_\" and 3 variations: A-B-C, A-B_C, A_B-C and A_B_C). Multiplies the candidates by the number of words between raised to the number of junctions.", true);
             var tails = TextOption("--tails", "Endings that can be added to or removed from a name (e.g. .MIH,_L), separated by comma or one per line.");
             var tailsFile = FileOption("--tails-file", "--tails");
             var textPairs = new[] { (hashes, hashesFile), (prefixes, prefixesFile), (suffixes, suffixesFile), (variations, variationsFile), (wordsBetween, wordsBetweenFile), (tails, tailsFile) };
@@ -128,7 +129,7 @@ namespace NFSRaider.Cli
             var commands = new (CliCommand Command, string Description, Option[] Options)[]
             {
                 (CliCommand.Unhash, $"Finds the strings of hashes using the keys and/or bruteforce. Example: unhash --hashes \"0x1A2B3C4D 0x5E6F7A8B\" --type Vlt --game Carbon,Shared. With keys and --bruteforce, a hash can appear as Unknown (keys search) and later as Known (bruteforce): the last line of each hash wins. {statuses}",
-                    new Option[] { typeSingle, game, output, threads, mainKeys, userKeys, caseOption, endianness, hashes, hashesFile, bruteforce, prefixes, prefixesFile, suffixes, suffixesFile, variations, variationsFile, wordsBetween, wordsBetweenFile, min, max, repetition, simd }),
+                    new Option[] { typeSingle, game, output, threads, mainKeys, userKeys, caseOption, endianness, hashes, hashesFile, bruteforce, prefixes, prefixesFile, suffixes, suffixesFile, variations, variationsFile, wordsBetween, wordsBetweenFile, mixSeparators, min, max, repetition, simd }),
                 (CliCommand.UnhashFile, $"Finds the strings of the hashes read from a file. Example: unhash-file --file data.bin --layout read,skip:4 --start 0x10. {statuses}",
                     new Option[] { typeSingle, game, output, threads, mainKeys, userKeys, caseOption, endianness, file, start, end, layout }),
                 (CliCommand.Hash, "Hashes strings. Example: hash --strings abc \"d e f\" --type Bin,Vlt",
@@ -178,6 +179,7 @@ namespace NFSRaider.Cli
                         Suffixes = Value(parseResult, suffixesFile) ?? Value(parseResult, suffixes),
                         Variations = Value(parseResult, variationsFile) ?? Value(parseResult, variations),
                         WordsBetween = Value(parseResult, wordsBetweenFile) ?? Value(parseResult, wordsBetween),
+                        MixSeparators = Value(parseResult, mixSeparators),
                         Min = Value(parseResult, min),
                         Max = Value(parseResult, max),
                         Repetition = Value(parseResult, repetition),

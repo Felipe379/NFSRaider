@@ -5,6 +5,7 @@ using NFSRaider.Helpers;
 using NFSRaider.Keys;
 using NFSRaider.Raider;
 using NFSRaider.Raider.Model;
+using NFSRaider.Raider.Search;
 using NFSRaider.Results;
 using System;
 using System.Collections.Generic;
@@ -29,6 +30,7 @@ namespace NFSRaider.UI
             FillComboBox<RaiderMode>(CboRaiderMode);
             FillComboBox<NumericBase>(CboNumericBase);
             FillComboBox<FileLayoutFieldType>(CboFileLayoutType);
+            MenuUseSimdToolStripMenuItem.Checked = LaneTable.IsCpuSupported;
             UpdateControlsState();
             LstUnhashed.ContextMenuStrip = new ContextMenuStrip();
             LstUnhashed.ContextMenuStrip.Opening += LstUnhashedContextMenu_Opening;
@@ -70,6 +72,7 @@ namespace NFSRaider.UI
         private HashSet<ResultsColumn> VisibleColumns { get; } = new HashSet<ResultsColumn> { ResultsColumn.Hash, ResultsColumn.Type, ResultsColumn.String };
         private List<ResultsColumn?> DisplayedColumns { get; } = new List<ResultsColumn?>();
         private RaiderMode RaiderMode { get; set; }
+        private double DesignSplitterRatio { get; set; }
         private NumericBase NumericBase { get; set; }
         private NumericBase NumericBaseLst { get; set; }
         private bool ReverseHashes { get; set; }
@@ -239,6 +242,7 @@ namespace NFSRaider.UI
                 Suffixes = TxtSuffixes.Text,
                 Variations = TxtVariations.Text,
                 WordsBetweenVariations = TxtWordsBetweenVariations.Text,
+                MixSeparators = ChkMixSeparators.Checked,
                 MinVariations = Convert.ToInt32(NumMinVariations.Value),
                 MaxVariations = Convert.ToInt32(NumMaxVariations.Value),
                 ProcessorCount = Convert.ToInt32(NumProcessorsCount.Value),
@@ -388,6 +392,23 @@ namespace NFSRaider.UI
         {
             if (string.IsNullOrWhiteSpace(NumProcessorsCount.Text))
                 NumProcessorsCount.Text = "1";
+        }
+
+        private void NFSRaiderForm_Load(object sender, EventArgs e)
+        {
+            MinimumSize = Size;
+            DesignSplitterRatio = (double)SplitMain.SplitterDistance / SplitMain.Width;
+            SplitMain.Panel1MinSize = SplitMain.Panel1.Width;
+            SplitMain.Panel2MinSize = SplitMain.Panel2.Width;
+        }
+
+        private void SplitMain_MouseDoubleClick(object sender, MouseEventArgs e)
+        {
+            if (!SplitMain.SplitterRectangle.Contains(e.Location))
+                return;
+
+            var maximum = SplitMain.Width - SplitMain.SplitterWidth - SplitMain.Panel2MinSize;
+            SplitMain.SplitterDistance = Math.Clamp((int)Math.Round(DesignSplitterRatio * SplitMain.Width), SplitMain.Panel1MinSize, maximum);
         }
 
         private void ChkBruteforceWithRepetition_CheckedChanged(object sender, EventArgs e)

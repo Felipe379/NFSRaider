@@ -16,6 +16,7 @@ namespace NFSRaider.Raider.Model
         public string Suffixes { get; set; }
         public string Variations { get; set; }
         public string WordsBetweenVariations { get; set; }
+        public bool MixSeparators { get; set; }
         public int MinVariations { get; set; }
         public int MaxVariations { get; set; }
         public int ProcessorCount { get; set; }

@@ -24,6 +24,7 @@ namespace NFSRaider.Raider
         private HashSet<string> Prefixes { get; }
         private HashSet<string> Suffixes { get; }
         private HashSet<string> WordsBetweenVariations { get; }
+        private bool MixSeparators { get; }
         private Endianness Endianness { get; }
         private string TxtHashes { get; }
         private int NumericBase { get; }
@@ -62,6 +63,7 @@ namespace NFSRaider.Raider
             Prefixes = new HashSet<string>(options.Prefixes.SplitBy(ListSeparators, '\\'));
             Suffixes = new HashSet<string>(options.Suffixes.SplitBy(ListSeparators, '\\'));
             WordsBetweenVariations = new HashSet<string>(options.WordsBetweenVariations.SplitBy(new[] { ',' }, '\\'));
+            MixSeparators = options.MixSeparators;
             ProcessorCount = options.ProcessorCount;
             Variation = new Variation
             {
@@ -372,6 +374,7 @@ namespace NFSRaider.Raider
                     MinCount = variationsModel.MinVariations,
                     MaxCount = variationsModel.MaxVariations,
                     SeparatorsCount = WordsBetweenVariations.Count,
+                    MixSeparators = MixSeparators,
                     UseSimd = UseSimd,
                 });
                 _search = search;

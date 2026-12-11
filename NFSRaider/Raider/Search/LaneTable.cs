@@ -47,9 +47,11 @@ namespace NFSRaider.Raider.Search
             }
         }
 
+        public static bool IsCpuSupported => Avx2.IsSupported;
+
         public static bool IsSupported(HashFactory hashFactory)
         {
-            return Avx2.IsSupported && (hashFactory is Vlt || hashFactory is Vlt64);
+            return IsCpuSupported && (hashFactory is Vlt || hashFactory is Vlt64);
         }
 
         public static int GetLaneCount(HashFactory hashFactory)

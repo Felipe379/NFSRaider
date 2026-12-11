@@ -216,6 +216,7 @@ namespace NFSRaider.Cli
                 Suffixes = options.Suffixes,
                 Variations = options.Variations,
                 WordsBetweenVariations = options.WordsBetween,
+                MixSeparators = options.MixSeparators,
                 MinVariations = options.Min,
                 MaxVariations = options.Max,
                 ProcessorCount = options.Threads,
