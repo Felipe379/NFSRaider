@@ -15,7 +15,7 @@ indent_size = 2
 [*.Designer.cs]
 trim_trailing_whitespace = false
 
-[*.txt]
+[*.{txt,md}]
 charset = utf-8-bom
 trim_trailing_whitespace = false
 insert_final_newline = true

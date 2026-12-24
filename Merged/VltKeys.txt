@@ -13997,6 +13997,7 @@ cam_body_front_as9_zone_1
 cam_body_front_as9_zone_2
 cam_body_front_as9_zone_3
 cam_car_rotate_speed
+cam_collision_zoom_speed
 cam_damping
 cam_delay
 cam_fov

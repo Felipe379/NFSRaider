@@ -1,7 +1,10 @@
 ﻿using NFSRaider.Keys;
+using NFSRaider.Keys.MainKeys;
+using NFSRaider.Keys.MainKeys.Tracks;
 using NFSRaider.Keys.MainKeys.VltList;
 using System;
 using System.IO;
+using System.Linq;
 using Xunit;
 
 namespace NFSRaider.Tests
@@ -59,6 +62,16 @@ namespace NFSRaider.Tests
 
                 Assert.Equal(executableDirectory, Builder.FindKeysRoot(executableDirectory));
             });
+        }
+
+        [Fact]
+        public void ShouldLoadEveryMainKeysBuilder()
+        {
+            var mainKeysBuilders = typeof(Builder).Assembly.GetTypes()
+                .Where(type => type.IsSubclassOf(typeof(Builder)) && !type.IsAbstract && type.Namespace.StartsWith(typeof(BuildMainKeys).Namespace))
+                .Except(new[] { typeof(BuildMainKeys), typeof(BuildTracks) });
+
+            Assert.Empty(mainKeysBuilders.Except(BuildMainKeys.Builders.Select(builder => builder.GetType())));
         }
 
         [Fact]

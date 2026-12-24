@@ -10,6 +10,7 @@ using NFSRaider.Keys.MainKeys.CarsTextures;
 using NFSRaider.Keys.MainKeys.CarsVinyls;
 using NFSRaider.Keys.MainKeys.FEng;
 using NFSRaider.Keys.MainKeys.Files;
+using NFSRaider.Keys.MainKeys.Flailer;
 using NFSRaider.Keys.MainKeys.GCareers;
 using NFSRaider.Keys.MainKeys.Global;
 using NFSRaider.Keys.MainKeys.LanguageLabels;
@@ -42,6 +43,34 @@ namespace NFSRaider.Keys.MainKeys
             _processorCount = processorCount;
         }
 
+        public static IEnumerable<Builder> Builders => new Builder[]
+        {
+            new BuildAcidEffects(),
+            new BuildBrands(),
+            new BuildCars(),
+            new BuildCarCollisionBounds(),
+            new BuildCarsPartGroups(),
+            new BuildCarsPositionMarkers(),
+            new BuildCarsSlotTypes(),
+            new BuildCarsTextures(),
+            new BuildCarsVinyls(),
+            new BuildFEng(),
+            new BuildFiles(),
+            new BuildFlailers(),
+            new BuildGCareers(),
+            new BuildGlobal(),
+            new BuildLanguageLabels(),
+            new BuildMaterials(),
+            new BuildMacros(),
+            new BuildNis(),
+            new BuildPresets(),
+            new BuildPresetSkins(),
+            new BuildSolids(),
+            new BuildSunInfos(),
+            new BuildTextures(),
+            new BuildVlt(),
+        }.Concat(BuildTracks.Builders);
+
         public override HashSet<string> GetKeys(Game? gameFilter = null, CancellationToken cancellationToken = default)
         {
             var mainKeys = new HashSet<string>(20_000_000);
@@ -52,36 +81,8 @@ namespace NFSRaider.Keys.MainKeys
                 mainKeys.Add(i.ToString());
             }
 
-            var builders = new List<Builder>
-            {
-                new BuildAcidEffects(),
-                new BuildBrands(),
-                new BuildCars(),
-                new BuildCarCollisionBounds(),
-                new BuildCarsPartGroups(),
-                new BuildCarsPositionMarkers(),
-                new BuildCarsSlotTypes(),
-                new BuildCarsTextures(),
-                new BuildCarsVinyls(),
-                new BuildFEng(),
-                new BuildFiles(),
-                new BuildGCareers(),
-                new BuildGlobal(),
-                new BuildLanguageLabels(),
-                new BuildMaterials(),
-                new BuildMacros(),
-                new BuildNis(),
-                new BuildPresets(),
-                new BuildPresetSkins(),
-                new BuildSolids(),
-                new BuildSunInfos(),
-                new BuildTextures(),
-                new BuildVlt(),
-            };
-            builders.AddRange(BuildTracks.Builders);
-
             var sources = new List<Func<HashSet<string>>> { () => new BuildPartsList().GetAllParts(cancellationToken) };
-            sources.AddRange(builders.Select(builder => (Func<HashSet<string>>)(() => builder.GetKeys(gameFilter, cancellationToken))));
+            sources.AddRange(Builders.Select(builder => (Func<HashSet<string>>)(() => builder.GetKeys(gameFilter, cancellationToken))));
 
             Parallel.ForEach(sources, new ParallelOptions
             {

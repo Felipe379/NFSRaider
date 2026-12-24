@@ -56,6 +56,7 @@ namespace PreBuildTask
                     new NFSRaider.Keys.MainKeys.CarsTextures.BuildCarsTextures().GetKeys(game),
                     new NFSRaider.Keys.MainKeys.CarsVinyls.BuildCarsVinyls().GetKeys(game),
                     new NFSRaider.Keys.MainKeys.FEng.BuildFEng().GetKeys(game),
+                    new NFSRaider.Keys.MainKeys.Flailer.BuildFlailers().GetKeys(game),
                     new NFSRaider.Keys.MainKeys.GCareers.BuildGCareers().GetKeys(game),
                     new NFSRaider.Keys.MainKeys.LanguageLabels.BuildLanguageLabels().GetKeys(game),
                     new NFSRaider.Keys.MainKeys.Materials.BuildMaterials().GetKeys(game),
